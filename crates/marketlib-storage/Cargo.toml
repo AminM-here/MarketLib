@@ -11,8 +11,13 @@ parquet = { version = "56", default-features = false, features = ["arrow", "snap
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
 marketlib-adapters = { path = "../marketlib-adapters" }
 async-trait.workspace = true
 futures.workspace = true
 tokio.workspace = true
 tempfile = "3"
+
+[[bench]]
+name = "store"
+harness = false

@@ -9,6 +9,12 @@ A Rust library to retrieve, cache and replay market time series, usable from Pyt
 cargo test
 cargo run -p marketlib-storage --example quickstart
 ```
+Benchmarks use generated data and need no network:
+```sh
+cargo bench                  # run all
+cargo bench --no-run         # only check that they compile
+```
+
 The Rust usage is in [quickstart.rs](crates/marketlib-storage/examples/quickstart.rs).
 
 ## Providers
