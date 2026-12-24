@@ -1,0 +1,18 @@
+[package]
+name = "marketlib-storage"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+marketlib-core.workspace = true
+arrow-array = "56"
+arrow-schema = "56"
+parquet = { version = "56", default-features = false, features = ["arrow", "snap"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[dev-dependencies]
+marketlib-adapters = { path = "../marketlib-adapters" }
+async-trait.workspace = true
+futures.workspace = true
+tokio.workspace = true
+tempfile = "3"

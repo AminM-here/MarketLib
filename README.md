@@ -2,7 +2,17 @@
 
 A Rust library to retrieve, cache and replay market time series, usable from Python. **MarketLab**, built on it, backtests and runs strategies.
 
-> **Status:** design stage. Nothing is implemented yet; the examples show the intended usage and may change.
+> **Status:** early. The Rust core works with synthetic data. There are no real providers yet, and the Python examples below show intended usage that is not built.
+
+## Try it
+```sh
+cargo test
+cargo run -p marketlib-storage --example quickstart
+```
+The Rust usage is in [quickstart.rs](crates/marketlib-storage/examples/quickstart.rs).
+
+## Adding a provider
+Implement the `Adapter` trait in a new module of `crates/marketlib-adapters`, then register it with `MarketEnv::builder(..).adapter(..)`.
 
 ## MarketLib
 Ask for a time range. MarketLib reads what is cached, fetches only what is missing and returns one ordered series.

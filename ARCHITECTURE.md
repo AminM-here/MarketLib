@@ -2,7 +2,7 @@
 
 MarketLib retrieves, caches and replays market time series. MarketLab, built on top of it, tests and runs strategies.
 
-**Status:** design only. Names and signatures may change.
+**Status:** MarketLib core, storage and a fake adapter are implemented. Real providers, Python bindings and MarketLab are not. Names may change.
 
 ## Principles
 - Clean architecture: dependencies point inward, to `core`.
@@ -37,7 +37,7 @@ A Cargo workspace:
 | `bars(query)` | Stream bars |
 | `trades(query)` | Stream trades |
 | `providers()` | Adapters and their capabilities |
-| `instruments(filter)` | Available symbols |
+| `instruments(provider)` | Available symbols |
 | `prefetch(query)` | Download ahead of time |
 | `coverage(query)` | What is stored and what is missing |
 | `invalidate(query)` | Drop cached data |
@@ -53,10 +53,10 @@ A query holds instrument, range, resolution (bars), provider choice (pinned or f
 Bars come from native bars first, then finer bars, then trades. Results say whether they were native or built. Finer data is never invented from coarser.
 
 ### Watching
-- Adapters use WebSocket where available, otherwise rate-limited polling.
+- Rate-limited polling for now. WebSocket support is planned with the first provider that needs it.
 - Gaps are filled on start and reconnect through the read path.
 - Only closed bars are stored as final; trades are written in batches.
-- Consumers in one process share a connection for the same data.
+- Planned: consumers in one process share a connection for the same data.
 - A background collector can use `watch` to record around the clock.
 
 ### Adapters
@@ -65,7 +65,8 @@ Each declares its symbols, resolutions, history depth and rate limits. Retry and
 ### Storage
 - Series in Parquet, partitioned by provider, instrument and time.
 - Fetched ranges indexed in SQLite, so empty periods are not fetched again.
-- Memory cache on top.
+- Planned: memory cache on top (`MemoryStore` exists as a standalone store).
+- One process at a time may use a cache directory.
 - Data from different providers is never mixed within a stored series.
 
 ## Extension

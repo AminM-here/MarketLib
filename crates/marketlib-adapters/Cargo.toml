@@ -1,0 +1,8 @@
+[package]
+name = "marketlib-adapters"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+marketlib-core.workspace = true
+async-trait.workspace = true
