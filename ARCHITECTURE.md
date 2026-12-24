@@ -2,7 +2,7 @@
 
 MarketLib retrieves, caches and replays market time series. MarketLab, built on top of it, tests and runs strategies.
 
-**Status:** MarketLib core, storage and a fake adapter are implemented. Real providers, Python bindings and MarketLab are not. Names may change.
+**Status:** MarketLib core, storage and fake and Coinbase adapters are implemented. Other providers, Python bindings and MarketLab are not. Names may change.
 
 ## Principles
 - Clean architecture: dependencies point inward, to `core`.

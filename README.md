@@ -2,7 +2,7 @@
 
 A Rust library to retrieve, cache and replay market time series, usable from Python. **MarketLab**, built on it, backtests and runs strategies.
 
-> **Status:** early. The Rust core works with synthetic data. There are no real providers yet, and the Python examples below show intended usage that is not built.
+> **Status:** early. The Rust core works and has a Coinbase provider (not yet verified against the live API); the Python examples below show intended usage that is not built.
 
 ## Try it
 ```sh
@@ -10,6 +10,15 @@ cargo test
 cargo run -p marketlib-storage --example quickstart
 ```
 The Rust usage is in [quickstart.rs](crates/marketlib-storage/examples/quickstart.rs).
+
+## Providers
+**Coinbase** (public data, no API key). Live check:
+```sh
+cargo run -p marketlib-storage --example coinbase
+```
+- Candles: 1m, 5m, 15m, 1h, 6h, 1d; other lengths are built from these.
+- Old trades are slow to reach, as Coinbase has no time filter for them.
+- Coinbase may publish incomplete history; `CachePolicy::Refresh` fetches it again.
 
 ## Adding a provider
 Implement the `Adapter` trait in a new module of `crates/marketlib-adapters`, then register it with `MarketEnv::builder(..).adapter(..)`.

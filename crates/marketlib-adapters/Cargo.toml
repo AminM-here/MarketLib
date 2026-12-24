@@ -3,6 +3,19 @@ name = "marketlib-adapters"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = ["coinbase"]
+coinbase = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:chrono", "dep:tokio"]
+
 [dependencies]
 marketlib-core.workspace = true
 async-trait.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", features = ["raw_value"], optional = true }
+chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
