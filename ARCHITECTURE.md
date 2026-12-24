@@ -41,7 +41,7 @@ A Cargo workspace:
 | `prefetch(query)` | Download ahead of time |
 | `coverage(query)` | What is stored and what is missing |
 | `invalidate(query)` | Drop cached data |
-| `subscribe(query)` | Live events (added with paper trading) |
+| `watch(query)` | Fetch, cache and stream data in real time |
 
 A query holds instrument, range, resolution (bars), provider choice (pinned or fallback order) and cache policy (default, offline, refresh).
 
@@ -52,6 +52,13 @@ A query holds instrument, range, resolution (bars), provider choice (pinned or f
 
 Bars come from native bars first, then finer bars, then trades. Results say whether they were native or built. Finer data is never invented from coarser.
 
+### Watching
+- Adapters use WebSocket where available, otherwise rate-limited polling.
+- Gaps are filled on start and reconnect through the read path.
+- Only closed bars are stored as final; trades are written in batches.
+- Consumers in one process share a connection for the same data.
+- A background collector can use `watch` to record around the clock.
+
 ### Adapters
 Each declares its symbols, resolutions, history depth and rate limits. Retry and throttling logic is shared.
 
@@ -60,6 +67,21 @@ Each declares its symbols, resolutions, history depth and rate limits. Retry and
 - Fetched ranges indexed in SQLite, so empty periods are not fetched again.
 - Memory cache on top.
 - Data from different providers is never mixed within a stored series.
+
+## Extension
+New features should plug in without changing existing code where possible.
+
+| To add | Extend through |
+|---|---|
+| Data source or crawler | `Adapter` trait |
+| Storage backend | `Store` trait |
+| Fees, slippage, fills | Model traits |
+| Broker or exchange execution | Execution trait |
+
+- Capabilities are declared, so an adapter implements only what its source offers.
+- Public enums and option structs are marked `#[non_exhaustive]`.
+- A new data type (such as quotes) gets its own type and query, reusing the read path.
+- Add a trait only where a second implementation is expected.
 
 ## MarketLab
 
@@ -94,11 +116,12 @@ Live use also needs warm-up from history, reconnect and backfill (late data flag
 - Strategies can be written in Python (convenient) or Rust (fast, for sweeps and ticks).
 
 ## Roadmap
-1. MarketLib: core types, storage, one real and one fake adapter.
+1. MarketLib: core types, storage, one real and one fake adapter, then `watch` and gap filling.
 2. Python bindings for MarketLib.
 3. MarketLab backtesting, then its Python bindings.
-4. Paper trading, then live trading.
+4. Paper trading (using `watch`), then live trading.
 
 ## Open questions
 - First data source (proposed: a large crypto exchange).
 - Whether a web interface is wanted.
+- How other processes read the cache while the collector writes.
