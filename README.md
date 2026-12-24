@@ -26,6 +26,21 @@ cargo run -p marketlib-storage --example coinbase
 - Old trades are slow to reach, as Coinbase has no time filter for them.
 - Coinbase may publish incomplete history; `CachePolicy::Refresh` fetches it again.
 
+## Server
+A read-only HTTP API. It listens on `127.0.0.1:8080` and has no authentication, so keep it local.
+```sh
+cargo run -p marketlib-server                    # Coinbase
+MARKETLIB_FAKE=1 cargo run -p marketlib-server   # synthetic data, offline
+curl 'http://127.0.0.1:8080/v1/bars?instrument=BTC/USD&resolution=1h&start=1760000000&end=1760086400'
+```
+| Route | Returns |
+|---|---|
+| `/v1/providers` | Providers and their capabilities |
+| `/v1/instruments?provider=coinbase` | Symbols |
+| `/v1/bars?instrument=&resolution=&start=&end=` | Up to 10,000 bars; optional `provider` |
+
+Times are Unix seconds, `end` excluded. `MARKETLIB_ADDR` and `MARKETLIB_DATA` set the address and cache folder. Only one process should use a cache folder.
+
 ## Adding a provider
 Implement the `Adapter` trait in a new module of `crates/marketlib-adapters`, then register it with `MarketEnv::builder(..).adapter(..)`.
 

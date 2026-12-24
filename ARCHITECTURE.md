@@ -19,6 +19,7 @@ A Cargo workspace:
 | `marketlib-adapters` | Exchange and vendor APIs, custom crawlers | core |
 | `marketlib-storage` | Memory cache and disk store | core |
 | `marketlib-python` | Python bindings (PyO3, maturin) | the three above |
+| `apps/marketlib-server` | Read-only HTTP API (an app, not part of the library) | MarketLib |
 | `marketlab` | Strategy engine | MarketLib |
 | `marketlab-python` | Python bindings | marketlab |
 
