@@ -77,8 +77,6 @@ No provider takes a token or API key; all use public data.
 | `bitpin` | `BTC/IRT`, `BTC/USDT` | Built from trades | Latest only |
 | `fake` | `FAKE/USD` | 1m | Synthetic |
 
-`IRT` prices are in Toman. The real providers have not yet been verified against their live APIs.
-
 ## Limits
 - One process at a time may use a cache folder.
 - `watch` polls; it is not suited to high-frequency trading.
