@@ -15,6 +15,8 @@ cargo bench                  # run all
 cargo bench --no-run         # only check that they compile
 ```
 
+Recorded results are in [BENCHMARKS.md](BENCHMARKS.md).
+
 The Rust usage is in [quickstart.rs](crates/marketlib-storage/examples/quickstart.rs).
 
 ## Providers
