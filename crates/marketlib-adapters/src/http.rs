@@ -8,6 +8,8 @@ const ATTEMPTS: u32 = 3;
 /// Paced GET requests with retries. Pagination makes many requests per fetch,
 /// so both are handled per request here.
 pub struct Http {
+    /// Provider name used in error messages.
+    name: &'static str,
     client: reqwest::Client,
     base_url: String,
     interval: Duration,
@@ -15,13 +17,14 @@ pub struct Http {
 }
 
 impl Http {
-    pub fn new(base_url: String, interval: Duration) -> Result<Self> {
+    pub fn new(name: &'static str, base_url: String, interval: Duration) -> Result<Self> {
         let client = reqwest::Client::builder()
             .user_agent(concat!("marketlib/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(20))
             .build()
             .map_err(|e| Error::Provider(e.to_string()))?;
         Ok(Self {
+            name,
             client,
             base_url,
             interval,
@@ -53,10 +56,13 @@ impl Http {
         match status.as_u16() {
             200..=299 => Ok(body),
             404 => Err(Error::UnknownInstrument(subject.to_string())),
-            429 | 500..=599 => Err(Error::Transient(format!("Coinbase returned {status}"))),
+            429 | 500..=599 => Err(Error::Transient(format!("{} returned {status}", self.name))),
             _ => {
                 let detail: String = body.chars().take(200).collect();
-                Err(Error::Provider(format!("Coinbase returned {status}: {detail}")))
+                Err(Error::Provider(format!(
+                    "{} returned {status}: {detail}",
+                    self.name
+                )))
             }
         }
     }

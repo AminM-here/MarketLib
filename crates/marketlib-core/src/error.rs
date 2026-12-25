@@ -14,6 +14,9 @@ pub enum Error {
     UnknownInstrument(String),
     #[error("no registered provider can serve this request")]
     NoProvider,
+    /// The provider does not offer this data, such as history that is too old.
+    #[error("not available from the provider: {0}")]
+    Unavailable(String),
     #[error("data is not in the cache (offline query)")]
     NotCached,
     #[error("invalid input: {0}")]

@@ -1,0 +1,102 @@
+//! Public market data from Bitpin. <https://docs.bitpin.ir>
+//!
+//! Only latest trades are used: no documented candle history was found, so bars
+//! are built from trades and reach back only as far as those do.
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use marketlib_core::{
+    Adapter, Capabilities, Error, Instrument, ProviderId, Result, TimeRange, Timestamp, Trade,
+};
+use serde::Deserialize;
+use serde_json::value::RawValue;
+
+use crate::{
+    decimal::{price, quantity},
+    http::Http,
+    shared::{pair, recent_trades},
+};
+
+const BASE_URL: &str = "https://api.bitpin.org";
+
+pub struct Bitpin {
+    http: Http,
+}
+
+#[derive(Deserialize)]
+struct RawTrade {
+    /// Unix seconds, possibly with a fraction.
+    time: Box<RawValue>,
+    price: Box<RawValue>,
+    base_amount: Box<RawValue>,
+}
+
+#[derive(Deserialize)]
+struct Ticker {
+    symbol: String,
+}
+
+fn bad(e: impl std::fmt::Display) -> Error {
+    Error::Provider(format!("unexpected Bitpin response: {e}"))
+}
+
+impl Bitpin {
+    pub fn new() -> Result<Self> {
+        // Stays under 200 requests a minute.
+        Self::with_base_url(BASE_URL, Duration::from_millis(350))
+    }
+
+    pub fn with_base_url(base_url: impl Into<String>, interval: Duration) -> Result<Self> {
+        Ok(Self {
+            http: Http::new("Bitpin", base_url.into(), interval)?,
+        })
+    }
+}
+
+#[async_trait]
+impl Adapter for Bitpin {
+    fn id(&self) -> ProviderId {
+        ProviderId::new("bitpin")
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        let mut caps = Capabilities::default();
+        caps.trades = true;
+        caps.publish_delay = Duration::from_secs(10);
+        caps
+    }
+
+    async fn instruments(&self) -> Result<Vec<Instrument>> {
+        let body = self.http.get("/api/v1/mkt/tickers/", &[], "tickers").await?;
+        let rows: Vec<Ticker> = serde_json::from_str(&body).map_err(bad)?;
+        Ok(rows
+            .iter()
+            .filter_map(|t| t.symbol.split_once('_'))
+            .filter(|(_, quote)| matches!(*quote, "IRT" | "USDT"))
+            .map(|(base, quote)| Instrument::new(format!("{base}/{quote}")))
+            .collect())
+    }
+
+    async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
+        let (base, quote) = pair(instrument)?;
+        let path = format!("/api/v1/mth/matches/{base}_{quote}/");
+        let body = self.http.get(&path, &[], &instrument.0).await?;
+        let rows: Vec<RawTrade> = serde_json::from_str(&body).map_err(bad)?;
+        let trades = rows
+            .iter()
+            .map(|t| {
+                // Parsed as a decimal to keep the fraction exact.
+                let seconds = price(t.time.get())?.0;
+                let nanos = i64::try_from(seconds / 1_000).map_err(bad)?;
+                Ok(Trade {
+                    time: Timestamp(nanos),
+                    price: price(t.price.get())?,
+                    quantity: quantity(t.base_amount.get())?,
+                    id: 0,
+                })
+            })
+            .collect::<Result<_>>()?;
+        recent_trades(trades, range)
+    }
+}

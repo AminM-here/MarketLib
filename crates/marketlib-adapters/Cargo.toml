@@ -4,8 +4,13 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-default = ["coinbase"]
-coinbase = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:chrono", "dep:tokio"]
+default = ["coinbase", "nobitex", "wallex", "bitpin"]
+coinbase = ["http"]
+nobitex = ["http"]
+wallex = ["http"]
+bitpin = ["http"]
+# Shared by the providers that call web APIs.
+http = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:chrono", "dep:tokio"]
 
 [dependencies]
 marketlib-core.workspace = true

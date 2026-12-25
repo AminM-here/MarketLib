@@ -4,7 +4,9 @@
 
 use std::env::var;
 
-use marketlib_adapters::{coinbase::Coinbase, fake::FakeAdapter};
+use marketlib_adapters::{
+    bitpin::Bitpin, coinbase::Coinbase, fake::FakeAdapter, nobitex::Nobitex, wallex::Wallex,
+};
 use marketlib_core::MarketEnv;
 use marketlib_storage::ParquetStore;
 
@@ -17,7 +19,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let builder = if var("MARKETLIB_FAKE").is_ok_and(|v| v == "1") {
         builder.adapter(FakeAdapter::default())
     } else {
-        builder.adapter(Coinbase::new()?)
+        // Registration order is the fallback order.
+        builder
+            .adapter(Coinbase::new()?)
+            .adapter(Nobitex::new()?)
+            .adapter(Wallex::new()?)
+            .adapter(Bitpin::new()?)
     };
 
     let listener = tokio::net::TcpListener::bind(&address).await?;

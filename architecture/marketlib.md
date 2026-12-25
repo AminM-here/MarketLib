@@ -33,6 +33,8 @@ Bars come from native bars first, then finer bars, then trades. Results say whet
 - Planned: batched trade writes, and consumers sharing one connection.
 
 ## Adapters
+An adapter returns a whole range or fails; `Unavailable` marks history it does not offer.
+
 Each declares native bar lengths, trade support, publish delay and request pacing. `MarketEnv` retries temporary failures; an adapter that paginates, such as Coinbase, also paces and retries each request.
 
 ## Storage

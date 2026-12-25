@@ -37,7 +37,9 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self.0 {
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
-            Error::UnknownInstrument(_) | Error::NoProvider | Error::NotCached => StatusCode::NOT_FOUND,
+            Error::UnknownInstrument(_) | Error::Unavailable(_) | Error::NoProvider | Error::NotCached => {
+                StatusCode::NOT_FOUND
+            }
             Error::Transient(_) => StatusCode::SERVICE_UNAVAILABLE,
             Error::Provider(_) => StatusCode::BAD_GATEWAY,
             _ => StatusCode::INTERNAL_SERVER_ERROR,

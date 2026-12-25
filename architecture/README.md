@@ -4,7 +4,7 @@ MarketLib retrieves, caches and streams market time series. MarketLab, planned o
 
 | Document | Contents | Status |
 |---|---|---|
-| [MarketLib](marketlib.md) | Data, API, read path, adapters, storage | Built, with fake and Coinbase providers |
+| [MarketLib](marketlib.md) | Data, API, read path, adapters, storage | Built, with fake, Coinbase, Nobitex, Wallex and Bitpin providers |
 | [MarketLab](marketlab.md) | Strategy engine | Planned |
 | [Server](server.md) | HTTP API and web interface | Basic API built |
 | [Python](python.md) | Bindings | Planned |
@@ -41,6 +41,7 @@ flowchart TB
     subgraph adapters["marketlib-adapters"]
         coinbase["Coinbase"]
         fake["Fake (synthetic)"]
+        iran["Nobitex, Wallex, Bitpin"]
         more["More providers"]
     end
 
@@ -56,6 +57,8 @@ flowchart TB
     check -->|no| fetch
     fetch -->|"Adapter trait"| coinbase
     fetch --> fake
+    fetch --> iran
+    iran <--> iranapis(["Their public APIs"])
     fetch -.-> more
     coinbase <--> exchange
     fetch -->|"Store trait: write"| store
@@ -85,7 +88,7 @@ A Cargo workspace:
 | `marketlib-python`, `marketlab-python` | Python bindings | their Rust crates | Planned |
 
 ## Roadmap
-Done: MarketLib core and storage, `watch`, fake and Coinbase providers, basic server, benchmarks.
+Done: MarketLib core and storage, `watch`, fake, Coinbase, Nobitex, Wallex and Bitpin providers, basic server, benchmarks.
 
 Planned, order still open:
 - Faster storage writes and reads.

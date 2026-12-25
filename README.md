@@ -2,7 +2,7 @@
 
 A Rust library to retrieve, cache and replay market time series, usable from Python. **MarketLab**, built on it, backtests and runs strategies.
 
-> **Status:** early. The Rust core works and has a Coinbase provider (not yet verified against the live API); the Python examples below show intended usage that is not built.
+> **Status:** early. The Rust core works with Coinbase, Nobitex, Wallex and Bitpin providers (none verified against the live APIs yet); the Python examples below show intended usage that is not built.
 
 ## Try it
 ```sh
@@ -28,10 +28,23 @@ cargo run -p marketlib-storage --example coinbase
 - Old trades are slow to reach, as Coinbase has no time filter for them.
 - Coinbase may publish incomplete history; `CachePolicy::Refresh` fetches it again.
 
+**Nobitex, Wallex, Bitpin** (public data, no API key). Instruments are `BASE/IRT` (**Toman**) or `BASE/USDT`, such as `BTC/IRT`.
+
+| Provider | Native bars | Trades | Response formats taken from |
+|---|---|---|---|
+| Nobitex | 1m, 5m, 15m, 30m, 1h | Latest only | Search excerpts of official docs and a third-party client |
+| Wallex | 1m, 1h | Latest only | Official docs |
+| Bitpin | None, built from trades | Latest only | Third-party clients |
+
+- Older trades return an `Unavailable` error instead of a partial result. Collect them with `watch`.
+- Bitpin therefore has no history beyond its latest trades.
+- Nobitex trades are converted from Rial to Toman.
+- A third-party report found Wallex candle volume to be twice the sum of its trades. Unconfirmed.
+
 ## Server
 A read-only HTTP API. It listens on `127.0.0.1:8080` and has no authentication, so keep it local.
 ```sh
-cargo run -p marketlib-server                    # Coinbase
+cargo run -p marketlib-server                    # all real providers
 MARKETLIB_FAKE=1 cargo run -p marketlib-server   # synthetic data, offline
 curl 'http://127.0.0.1:8080/v1/bars?instrument=BTC/USD&resolution=1h&start=1760000000&end=1760086400'
 ```

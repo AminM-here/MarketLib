@@ -2,12 +2,12 @@
 //!
 //! <https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles>
 
-mod http;
 mod parse;
 mod trades;
 
 use std::{collections::HashMap, sync::Mutex, time::Duration};
 
+use crate::http;
 use async_trait::async_trait;
 use marketlib_core::{
     Adapter, Bar, Capabilities, Error, Instrument, ProviderId, Resolution, Result, TimeRange, Timestamp,
@@ -47,7 +47,7 @@ impl Coinbase {
     /// For a proxy or a test server. `interval` is the pause between requests.
     pub fn with_base_url(base_url: impl Into<String>, interval: Duration) -> Result<Self> {
         Ok(Self {
-            http: http::Http::new(base_url.into(), interval)?,
+            http: http::Http::new("Coinbase", base_url.into(), interval)?,
             anchors: Default::default(),
         })
     }
