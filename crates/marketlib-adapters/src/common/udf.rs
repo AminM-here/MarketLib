@@ -4,7 +4,7 @@ use marketlib_core::{Bar, Error, Instrument, Resolution, Result, TimeRange, Time
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use crate::{
+use crate::common::{
     decimal::{price, quantity},
     http::Http,
 };

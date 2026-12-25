@@ -57,7 +57,7 @@ curl 'http://127.0.0.1:8080/v1/bars?instrument=BTC/USD&resolution=1h&start=17600
 Times are Unix seconds, `end` excluded. `MARKETLIB_ADDR` and `MARKETLIB_DATA` set the address and cache folder. Only one process should use a cache folder.
 
 ## Adding a provider
-Implement the `Adapter` trait in a new module of `crates/marketlib-adapters`, then register it with `MarketEnv::builder(..).adapter(..)`.
+Implement the `Adapter` trait in a new folder under `crates/marketlib-adapters/src`, then register it with `MarketEnv::builder(..).adapter(..)`.
 
 ## MarketLib
 Ask for a time range. MarketLib reads what is cached, fetches only what is missing and returns one ordered series.

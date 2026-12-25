@@ -2,7 +2,7 @@ use marketlib_core::{Bar, Error, Instrument, Result, Timestamp, Trade};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use crate::decimal::{price, quantity};
+use crate::common::decimal::{price, quantity};
 
 fn bad(what: impl std::fmt::Display) -> Error {
     Error::Provider(format!("unexpected Coinbase response: {what}"))

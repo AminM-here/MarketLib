@@ -12,10 +12,10 @@ use marketlib_core::{
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use crate::{
+use crate::common::{
     decimal::{price, quantity},
     http::Http,
-    shared::{pair, recent_trades},
+    trading_pairs::{pair, recent_trades},
 };
 
 const BASE_URL: &str = "https://api.bitpin.org";

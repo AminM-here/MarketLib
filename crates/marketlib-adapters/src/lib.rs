@@ -1,4 +1,4 @@
-//! Data providers, one module each.
+//! Data providers, one folder each. Code they share is in `common`.
 
 #[cfg(feature = "bitpin")]
 pub mod bitpin;
@@ -11,10 +11,4 @@ pub mod nobitex;
 pub mod wallex;
 
 #[cfg(feature = "http")]
-mod decimal;
-#[cfg(feature = "http")]
-mod http;
-#[cfg(any(feature = "bitpin", feature = "nobitex", feature = "wallex"))]
-mod shared;
-#[cfg(any(feature = "nobitex", feature = "wallex"))]
-mod udf;
+mod common;

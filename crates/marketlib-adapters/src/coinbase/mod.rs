@@ -7,7 +7,7 @@ mod trades;
 
 use std::{collections::HashMap, sync::Mutex, time::Duration};
 
-use crate::http;
+use crate::common::http;
 use async_trait::async_trait;
 use marketlib_core::{
     Adapter, Bar, Capabilities, Error, Instrument, ProviderId, Resolution, Result, TimeRange, Timestamp,
