@@ -99,4 +99,4 @@ print(report.metrics())
 The same strategy is meant to run later in paper and live modes.
 
 ## More
-See [architecture](architecture/README.md) for design and roadmap.
+See [docs](docs/readme.md) for usage and [architecture](architecture/README.md) for design and roadmap.
