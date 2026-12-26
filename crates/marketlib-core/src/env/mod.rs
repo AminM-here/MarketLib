@@ -1,9 +1,12 @@
 //! The public API. Loading lives in `load`, real-time watching in `watch`.
 
+mod live;
 mod load;
 mod watch;
 
 use std::{sync::Arc, time::Duration};
+
+pub use live::{LiveBook, Subscription};
 
 use futures::{stream::BoxStream, TryStreamExt};
 
@@ -45,6 +48,7 @@ pub struct Coverage {
 struct Provider {
     adapter: Arc<dyn Adapter>,
     last_call: tokio::sync::Mutex<Option<tokio::time::Instant>>,
+    health: std::sync::Mutex<crate::Health>,
 }
 
 struct Inner {
@@ -104,6 +108,7 @@ impl Builder {
             providers.push(Provider {
                 adapter,
                 last_call: Default::default(),
+                health: Default::default(),
             });
         }
         Ok(MarketEnv {

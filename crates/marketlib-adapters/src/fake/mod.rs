@@ -6,9 +6,12 @@ use std::sync::{
 };
 
 use async_trait::async_trait;
+use futures::stream::BoxStream;
+mod live;
+
 use marketlib_core::{
-    aggregate, Adapter, Bar, Capabilities, Error, Instrument, Price, ProviderId, Quantity, Resolution,
-    Result, TimeRange, Timestamp, Trade, SCALE,
+    aggregate, Adapter, Bar, Capabilities, Channel, Error, Feed, Instrument, InstrumentInfo, OrderBook,
+    Price, ProviderId, Quantity, Resolution, Result, TimeRange, Timestamp, Trade, SCALE,
 };
 
 pub const SYMBOL: &str = "FAKE/USD";
@@ -22,6 +25,7 @@ pub struct FakeAdapter {
     bars: Vec<Resolution>,
     calls: Arc<AtomicUsize>,
     failures: Arc<AtomicUsize>,
+    disconnect_after: Arc<AtomicUsize>,
 }
 
 impl Default for FakeAdapter {
@@ -37,6 +41,7 @@ impl FakeAdapter {
             bars: vec![Resolution::MINUTE],
             calls: Default::default(),
             failures: Default::default(),
+            disconnect_after: Arc::new(AtomicUsize::new(usize::MAX)),
         }
     }
 
@@ -54,6 +59,18 @@ impl FakeAdapter {
     /// Makes the next `n` fetches fail temporarily.
     pub fn fail_next(&self, n: usize) {
         self.failures.store(n, Ordering::SeqCst);
+    }
+
+    /// Makes the next live connection break after `n` messages.
+    pub fn disconnect_after(&self, n: usize) {
+        self.disconnect_after.store(n, Ordering::SeqCst);
+    }
+
+    fn check(&self, instrument: &Instrument) -> Result<()> {
+        if instrument.0 != SYMBOL {
+            return Err(Error::UnknownInstrument(instrument.0.clone()));
+        }
+        Ok(())
     }
 
     fn begin(&self, instrument: &Instrument) -> Result<()> {
@@ -96,11 +113,29 @@ impl Adapter for FakeAdapter {
         let mut caps = Capabilities::default();
         caps.bars = self.bars.clone();
         caps.trades = true;
+        caps.channels = vec![Channel::Trades, Channel::Quotes, Channel::Book];
         caps
     }
 
     async fn instruments(&self) -> Result<Vec<Instrument>> {
         Ok(vec![Instrument::new(SYMBOL)])
+    }
+
+    async fn instrument(&self, instrument: &Instrument) -> Result<InstrumentInfo> {
+        self.rules(instrument)
+    }
+
+    async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
+        self.check(instrument)?;
+        Ok(live::book(depth))
+    }
+
+    async fn stream(
+        &self,
+        instruments: &[Instrument],
+        channels: &[Channel],
+    ) -> Result<BoxStream<'static, Result<Feed>>> {
+        self.feed(instruments, channels)
     }
 
     async fn fetch_bars(

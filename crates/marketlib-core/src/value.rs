@@ -45,7 +45,19 @@ fn format(raw: i128, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 macro_rules! fixed_point {
     ($name:ident) => {
         /// Stored as an integer count of 10^-12 units.
-        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[derive(
+            Debug,
+            Clone,
+            Copy,
+            Default,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
         pub struct $name(pub i128);
 
         impl $name {

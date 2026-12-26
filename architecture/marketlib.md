@@ -27,7 +27,7 @@ A query holds instrument, range, resolution (bars), provider choice (any, or a p
 Bars come from native bars first, then finer bars, then trades. Results say whether they were native or built. Finer data is never invented from coarser.
 
 ## Watching
-- Rate-limited polling. WebSocket streaming is planned.
+- `watch` polls; `subscribe` streams over WebSocket where an adapter supports it.
 - Gaps are filled on start and after failures through the read path.
 - Only closed bars are stored.
 - Planned: batched trade writes, and consumers sharing one connection.
@@ -57,22 +57,10 @@ Each declares native bar lengths, trade support, publish delay and request pacin
 - A new data type (such as quotes) gets its own type and query, reusing the read path.
 - Add a trait only where a second implementation is expected.
 
-## Planned API
-**Not implemented.** These calls are proposals, and names and signatures may change.
-
-| Call | Purpose |
-|---|---|
-| `env.instrument(&provider, instrument)` | Tick size, lot size, minimum order, trading status |
-| `env.subscribe(&provider, instruments, channels)` | Live trades, quotes and book updates |
-| `env.order_book(&provider, instrument, depth)` | Current order book, one request |
-| `env.live_book(&provider, instrument, depth)` | Local order book kept in sync with the stream |
-| `env.health(&provider)` | Connection state, lag, gaps, dropped events |
-| `env.recorded(query)` | Recorded events in their original order |
-
-- These calls name one provider (for `recorded`, inside the query) with no fallback, since books and sequence numbers belong to one exchange.
-- `subscribe` delivers events before they are written to disk. It reports disconnects, missed sequence numbers and dropped events in the stream. Dropping the stream unsubscribes.
-- Recording is an option on `subscribe`, with a retention limit.
-- `env.providers()` will also list each provider's live channels and book depth.
-- `env.coverage(query)` will also show gaps in recordings.
-- `watch` remains the simple way to follow closed bars and stored trades.
-- Replay speed and the virtual clock belong to MarketLab. Order placement, balances and positions are outside `MarketEnv`.
+## Live data
+- An adapter's `stream` is one connection; `MarketEnv` reconnects and reports breaks as gap events.
+- Delivery never waits: a slow consumer loses events and is told how many.
+- Recording runs behind delivery in batches, so a crash loses the last moments. Events are kept in SQLite.
+- A live book is rebuilt from a new snapshot after any gap.
+- Replay speed and the virtual clock belong to MarketLab. Order placement is outside `MarketEnv`.
+- Not yet: connections shared between consumers, backfill after a break, live routes on the server, coverage of recordings (gaps appear as events).

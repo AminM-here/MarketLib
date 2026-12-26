@@ -3,7 +3,7 @@ use std::fmt;
 use crate::{Price, Quantity, Resolution, Timestamp};
 
 /// A symbol as written by the user, such as `BTC/USDT`. Adapters translate it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Instrument(pub String);
 
 impl Instrument {
@@ -12,7 +12,7 @@ impl Instrument {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ProviderId(pub String);
 
 impl ProviderId {
@@ -38,7 +38,7 @@ pub struct Bar {
     pub volume: Quantity,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Trade {
     pub time: Timestamp,
     pub price: Price,

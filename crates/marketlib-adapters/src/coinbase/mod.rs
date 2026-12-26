@@ -2,6 +2,7 @@
 //!
 //! <https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles>
 
+mod live;
 mod parse;
 mod trades;
 
@@ -9,9 +10,10 @@ use std::{collections::HashMap, sync::Mutex, time::Duration};
 
 use crate::common::http;
 use async_trait::async_trait;
+use futures::stream::BoxStream;
 use marketlib_core::{
-    Adapter, Bar, Capabilities, Error, Instrument, ProviderId, Resolution, Result, TimeRange, Timestamp,
-    Trade,
+    Adapter, Bar, Capabilities, Channel, Error, Feed, Instrument, InstrumentInfo, OrderBook, ProviderId,
+    Resolution, Result, TimeRange, Timestamp, Trade,
 };
 
 const BASE_URL: &str = "https://api.exchange.coinbase.com";
@@ -21,6 +23,7 @@ const GRANULARITIES: [u32; 6] = [60, 300, 900, 3_600, 21_600, 86_400];
 
 pub struct Coinbase {
     http: http::Http,
+    feed_url: String,
     /// Trade ids with known times per product, to shorten later searches.
     anchors: Mutex<HashMap<String, trades::Anchors>>,
 }
@@ -48,8 +51,17 @@ impl Coinbase {
     pub fn with_base_url(base_url: impl Into<String>, interval: Duration) -> Result<Self> {
         Ok(Self {
             http: http::Http::new("Coinbase", base_url.into(), interval)?,
+            feed_url: live::FEED_URL.into(),
             anchors: Default::default(),
         })
+    }
+}
+
+impl Coinbase {
+    /// Replaces the WebSocket address, for a proxy or a test server.
+    pub fn with_feed_url(mut self, url: impl Into<String>) -> Self {
+        self.feed_url = url.into();
+        self
     }
 }
 
@@ -66,6 +78,7 @@ impl Adapter for Coinbase {
             .filter_map(|s| Resolution::from_secs(*s).ok())
             .collect();
         caps.trades = true;
+        caps.channels = vec![Channel::Trades, Channel::Quotes, Channel::Book];
         // A safety margin so late data is not cached as complete.
         caps.publish_delay = Duration::from_secs(10);
         caps
@@ -74,6 +87,27 @@ impl Adapter for Coinbase {
     async fn instruments(&self) -> Result<Vec<Instrument>> {
         let body = self.http.get("/products", &[], "products").await?;
         parse::instruments(&body)
+    }
+
+    async fn instrument(&self, instrument: &Instrument) -> Result<InstrumentInfo> {
+        let path = format!("/products/{}", product(instrument)?);
+        let body = self.http.get(&path, &[], &instrument.0).await?;
+        parse::rules(&body, instrument)
+    }
+
+    async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
+        let path = format!("/products/{}/book", product(instrument)?);
+        let query = [("level", "2".to_string())];
+        let body = self.http.get(&path, &query, &instrument.0).await?;
+        parse::book(&body, depth)
+    }
+
+    async fn stream(
+        &self,
+        instruments: &[Instrument],
+        channels: &[Channel],
+    ) -> Result<BoxStream<'static, Result<Feed>>> {
+        live::connect(&self.feed_url, instruments, channels).await
     }
 
     async fn fetch_bars(

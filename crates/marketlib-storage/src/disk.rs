@@ -10,7 +10,7 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-use marketlib_core::{DataKind, Dataset, Records, Result, Store, TimeRange, Timestamp};
+use marketlib_core::{DataKind, Dataset, Event, RecordedQuery, Records, Result, Store, TimeRange, Timestamp};
 use rusqlite::{params, Connection};
 
 use crate::{
@@ -73,7 +73,11 @@ impl ParquetStore {
         index
             .execute_batch(
                 "CREATE TABLE IF NOT EXISTS coverage (dataset TEXT, start INTEGER, stop INTEGER);
-                            CREATE INDEX IF NOT EXISTS coverage_dataset ON coverage (dataset);",
+                            CREATE INDEX IF NOT EXISTS coverage_dataset ON coverage (dataset);
+                            CREATE TABLE IF NOT EXISTS events
+                                (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT, instrument TEXT,
+                                 received INTEGER, event TEXT);
+                            CREATE INDEX IF NOT EXISTS events_key ON events (provider, instrument, received);",
             )
             .map_err(failed)?;
         Ok(Self {
@@ -226,5 +230,58 @@ impl Store for ParquetStore {
         // Index first: a crash in between only causes a refetch.
         Self::update_ranges(&mut index, &Self::key(dataset)?, |r| merge::remove(r, range))?;
         self.rewrite(dataset, range, &empty(dataset.kind))
+    }
+
+    fn append_events(&self, events: &[Event], keep_from: Timestamp) -> Result<()> {
+        let mut index = self.lock();
+        let transaction = index.transaction().map_err(failed)?;
+        let mut keys = BTreeSet::new();
+        for e in events {
+            let text = serde_json::to_string(e).map_err(failed)?;
+            transaction
+                .prepare_cached(
+                    "INSERT INTO events (provider, instrument, received, event) VALUES (?1, ?2, ?3, ?4)",
+                )
+                .and_then(|mut q| q.execute(params![e.provider.0, e.instrument.0, e.received.0, text]))
+                .map_err(failed)?;
+            keys.insert((&e.provider.0, &e.instrument.0));
+        }
+        for (provider, instrument) in keys {
+            transaction
+                .execute(
+                    "DELETE FROM events WHERE provider = ?1 AND instrument = ?2 AND received < ?3",
+                    params![provider, instrument, keep_from.0],
+                )
+                .map_err(failed)?;
+        }
+        transaction.commit().map_err(failed)
+    }
+
+    fn read_events(&self, query: &RecordedQuery, after: u64, limit: usize) -> Result<Vec<(u64, Event)>> {
+        let index = self.lock();
+        let mut statement = index
+            .prepare_cached(
+                "SELECT id, event FROM events WHERE provider = ?1 AND instrument = ?2
+                 AND received >= ?3 AND received < ?4 AND id > ?5 ORDER BY id LIMIT ?6",
+            )
+            .map_err(failed)?;
+        let rows = statement
+            .query_map(
+                params![
+                    query.provider.0,
+                    query.instrument.0,
+                    query.range.start.0,
+                    query.range.end.0,
+                    after as i64,
+                    limit as i64
+                ],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+            )
+            .map_err(failed)?;
+        rows.map(|row| {
+            let (id, text) = row.map_err(failed)?;
+            Ok((id as u64, serde_json::from_str(&text).map_err(failed)?))
+        })
+        .collect()
     }
 }

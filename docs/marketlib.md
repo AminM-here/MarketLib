@@ -19,6 +19,30 @@
 | `env.trades(TradeQuery)` | Stream of trade chunks |
 | `env.watch(query)` | Stream from the range start onwards, following new data |
 
+### Live data and order books
+These name one provider, with no fallback.
+
+| Call | Returns |
+|---|---|
+| `env.subscribe(&provider, instruments, channels).await` | Stream of live events |
+| `env.subscribe_with(&provider, instruments, channels, SubscribeOptions)` | The same, with a buffer size and recording |
+| `env.order_book(&provider, &instrument, depth).await` | Current order book |
+| `env.live_book(&provider, &instrument, depth).await` | `LiveBook`, with `snapshot()` and `changed().await` |
+| `env.instrument(&provider, &instrument).await` | Price and quantity steps, minimums, trading status |
+| `env.health(&provider)` | Connections, events, gaps, drops, lag, last error |
+| `env.recorded(RecordedQuery)` | Stream of recorded events, in pages |
+
+| Type | Values |
+|---|---|
+| `Channel` | `Trades`, `Quotes`, `Book` |
+| `EventData` | `Trade`, `Quote`, `BookSnapshot`, `BookUpdate`, `Gap` |
+| `Gap` | `Disconnected`, `Missed(n)`, `Dropped(n)` |
+
+- Supported by `coinbase` and `fake`.
+- A broken connection is reopened and reported as a `Gap`; lost data is not backfilled.
+- Dropping a subscription or live book closes its connection. Each one opens its own.
+- Recording is off unless `SubscribeOptions::record` gives a retention time.
+
 ### Discovery
 | Call | Returns |
 |---|---|

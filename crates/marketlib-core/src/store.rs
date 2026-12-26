@@ -1,4 +1,6 @@
-use crate::{Bar, Instrument, ProviderId, Resolution, Result, TimeRange, Timestamp, Trade};
+use crate::{
+    Bar, Error, Event, Instrument, ProviderId, RecordedQuery, Resolution, Result, TimeRange, Timestamp, Trade,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -63,4 +65,15 @@ pub trait Store: Send + Sync {
 
     /// Removes the data and fetched marks in `range`.
     fn invalidate(&self, dataset: &Dataset, range: TimeRange) -> Result<()>;
+
+    /// Appends live events and discards those received before `keep_from`
+    /// for the same provider and instruments.
+    fn append_events(&self, _events: &[Event], _keep_from: Timestamp) -> Result<()> {
+        Err(Error::Unavailable("this store cannot record events".into()))
+    }
+
+    /// Up to `limit` events with a position above `after`, with their positions.
+    fn read_events(&self, _query: &RecordedQuery, _after: u64, _limit: usize) -> Result<Vec<(u64, Event)>> {
+        Err(Error::Unavailable("this store cannot record events".into()))
+    }
 }

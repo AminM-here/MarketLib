@@ -5,12 +5,12 @@ edition.workspace = true
 
 [features]
 default = ["coinbase", "nobitex", "wallex", "bitpin"]
-coinbase = ["http"]
+coinbase = ["http", "dep:tokio-tungstenite", "dep:rustls"]
 nobitex = ["http"]
 wallex = ["http"]
 bitpin = ["http"]
 # Shared by the providers that call web APIs.
-http = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:chrono", "dep:tokio"]
+http = ["dep:reqwest", "dep:serde", "dep:serde_json", "dep:chrono"]
 
 [dependencies]
 marketlib-core.workspace = true
@@ -19,7 +19,11 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["raw_value"], optional = true }
 chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
-tokio = { workspace = true, optional = true }
+tokio.workspace = true
+async-stream.workspace = true
+futures.workspace = true
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"], optional = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["net", "io-util"] }
