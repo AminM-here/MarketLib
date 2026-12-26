@@ -9,10 +9,10 @@
 Design is described in [architecture](../architecture/README.md), performance in [BENCHMARKS.md](../BENCHMARKS.md).
 
 ## Getting started
-You need a recent Rust toolchain, Git and a C compiler. The current code is on the `development` branch.
+You need a recent Rust toolchain, Git and a C compiler. Releases are on `main`; new work happens on `development`.
 
 ```sh
-git clone -b development https://github.com/AminM-here/MarketLib
+git clone https://github.com/AminM-here/MarketLib
 cd MarketLib
 cargo test
 cargo run -p marketlib-storage --example quickstart   # synthetic data

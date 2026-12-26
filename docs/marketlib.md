@@ -93,9 +93,9 @@ These name one provider, with no fallback.
 ## Add it to a project
 ```toml
 [dependencies]
-marketlib-core = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
-marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
-marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
+marketlib-core = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
+marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
+marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
 futures = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```

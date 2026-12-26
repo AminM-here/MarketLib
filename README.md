@@ -2,7 +2,7 @@
 
 A Rust library to retrieve, cache and replay market time series, usable from Python. **MarketLab**, built on it, backtests and runs strategies.
 
-> **Status:** early. The Rust core works with Coinbase, Nobitex, Wallex and Bitpin providers (none verified against the live APIs yet); the Python examples below show intended usage that is not built.
+> **Status:** v0.1.0, an early release. Tests use synthetic data and local test servers; no provider has been verified against its live API. MarketLab and the Python bindings are not built, so the Python examples below only show intended usage.
 
 ## Try it
 ```sh
