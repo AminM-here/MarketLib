@@ -40,8 +40,12 @@ async fn rejects_bad_requests() {
         ("instrument=FAKE/USD&resolution=0&start=0&end=60", 400),
         ("instrument=FAKE/USD&resolution=1x&start=0&end=60", 400),
         ("instrument=FAKE/USD&resolution=1m&start=60&end=0", 400),
-        ("instrument=FAKE/USD&resolution=1s&start=0&end=20000", 400),
-        ("instrument=NOPE&resolution=1m&start=0&end=60", 404),
+        ("instrument=FAKE/USD&resolution=1m&start=0&end=600060", 400),
+        // Long, unusual resolutions would be built from years of trades.
+        ("instrument=FAKE/USD&resolution=86401s&start=0&end=8640100", 400),
+        ("instrument=FAKE/USD&resolution=1d&start=0&end=200000000", 400),
+        ("instrument=NOPE&resolution=1m&start=0&end=60", 400),
+        ("instrument=NOPE/USD&resolution=1m&start=0&end=60", 404),
         (
             "instrument=FAKE/USD&resolution=1m&start=0&end=60&provider=none",
             404,

@@ -86,7 +86,7 @@ fn range(a: i64, b: i64) -> TimeRange {
 }
 
 fn btc() -> Instrument {
-    Instrument::new("BTC/USD")
+    Instrument::new("BTC/USD").unwrap()
 }
 
 #[tokio::test]
@@ -144,7 +144,7 @@ async fn retries_throttling_and_reports_unknown_products() {
         .unwrap();
     assert!(log.lock().unwrap().len() >= 2);
     let unknown = coinbase
-        .fetch_trades(&Instrument::new("NOPE/USD"), range(0, 1))
+        .fetch_trades(&Instrument::new("NOPE/USD").unwrap(), range(0, 1))
         .await;
     assert!(matches!(unknown, Err(Error::UnknownInstrument(_))));
 }

@@ -57,6 +57,11 @@ These name one provider, with no fallback.
 | `env.coverage(query).await` | Cached and missing ranges |
 | `env.invalidate(query).await` | Drop cached data |
 
+### Instruments
+`Instrument::new("BTC/USD")` checks the text and returns a market with `base()` and `quote()`. `btc-usd` names the same market. `BTC/USD`, `BTC/USDT` and `BTC/IRT` are different markets and are never substituted for each other.
+
+**Data cached before this type existed:** series stored as `BASE/QUOTE` in capitals are still used. Data under other spellings (such as `BTC-USD`) is no longer read; delete its folder under `data/<provider>/` and let it be fetched again. Events recorded under another spelling stay in `index.sqlite`; rename them in the `events` table's `instrument` column to keep them.
+
 ### Queries
 | Call | Purpose |
 |---|---|
@@ -113,7 +118,7 @@ async fn main() -> marketlib_core::Result<()> {
         Timestamp::from_secs(1_760_000_000),
         Timestamp::from_secs(1_760_086_400),
     )?;
-    let query = BarQuery::new(Instrument::new("BTC/USD"), Resolution::HOUR, range);
+    let query = BarQuery::new(Instrument::new("BTC/USD")?, Resolution::HOUR, range);
 
     let mut chunks = env.bars(query);
     while let Some(chunk) = chunks.try_next().await? {

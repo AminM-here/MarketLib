@@ -80,16 +80,16 @@ impl Adapter for Bitpin {
         let rows: Vec<Ticker> = serde_json::from_str(&body).map_err(bad)?;
         Ok(rows
             .iter()
-            .filter_map(|t| t.symbol.split_once('_'))
+            .filter_map(|t| t.symbol.rsplit_once('_'))
             .filter(|(_, quote)| matches!(*quote, "IRT" | "USDT"))
-            .map(|(base, quote)| Instrument::new(format!("{base}/{quote}")))
+            .filter_map(|(base, quote)| Instrument::new(format!("{base}/{quote}")).ok())
             .collect())
     }
 
     async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
         let (base, quote) = pair(instrument)?;
         let path = format!("/api/v1/mth/orderbook/{base}_{quote}/");
-        let body = self.http.get(&path, &[], &instrument.0).await?;
+        let body = self.http.get(&path, &[], instrument.as_str()).await?;
         let data: RawBook = serde_json::from_str(&body).map_err(bad)?;
         let side = |rows: &[(Box<RawValue>, Box<RawValue>)]| {
             rows.iter()
@@ -102,7 +102,7 @@ impl Adapter for Bitpin {
     async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
         let (base, quote) = pair(instrument)?;
         let path = format!("/api/v1/mth/matches/{base}_{quote}/");
-        let body = self.http.get(&path, &[], &instrument.0).await?;
+        let body = self.http.get(&path, &[], instrument.as_str()).await?;
         let rows: Vec<RawTrade> = serde_json::from_str(&body).map_err(bad)?;
         let trades = rows
             .iter()

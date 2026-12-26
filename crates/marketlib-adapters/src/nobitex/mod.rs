@@ -115,7 +115,7 @@ impl Adapter for Nobitex {
                     "usdt" => "USDT",
                     _ => return None,
                 };
-                Some(Instrument::new(format!("{}/{quote}", base.to_uppercase())))
+                Instrument::new(format!("{}/{quote}", base.to_uppercase())).ok()
             })
             .collect())
     }
@@ -123,7 +123,7 @@ impl Adapter for Nobitex {
     async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
         let (base, quote) = pair(instrument)?;
         let path = format!("/v3/orderbook/{base}{quote}");
-        let body = self.book.get(&path, &[], &instrument.0).await?;
+        let body = self.book.get(&path, &[], instrument.as_str()).await?;
         let data: RawBook = serde_json::from_str(&body).map_err(bad)?;
         // Rial to Toman.
         let divisor = if quote == "IRT" { 10 } else { 1 };
@@ -165,7 +165,7 @@ impl Adapter for Nobitex {
     async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
         let (base, quote) = pair(instrument)?;
         let path = format!("/v2/trades/{base}{quote}");
-        let body = self.other.get(&path, &[], &instrument.0).await?;
+        let body = self.other.get(&path, &[], instrument.as_str()).await?;
         let data: Trades = serde_json::from_str(&body).map_err(bad)?;
         // Rial to Toman.
         let divisor = if quote == "IRT" { 10 } else { 1 };

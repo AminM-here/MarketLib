@@ -63,7 +63,7 @@ pub fn instruments(body: &str) -> Result<Vec<Instrument>> {
     let rows: Vec<RawProduct> = serde_json::from_str(body).map_err(bad)?;
     let mut all: Vec<Instrument> = rows
         .iter()
-        .map(|p| Instrument::new(format!("{}/{}", p.base_currency, p.quote_currency)))
+        .filter_map(|p| Instrument::new(format!("{}/{}", p.base_currency, p.quote_currency)).ok())
         .collect();
     all.sort();
     Ok(all)

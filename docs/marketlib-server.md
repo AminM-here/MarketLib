@@ -22,9 +22,9 @@ It loads Coinbase, Nobitex, Wallex and Bitpin, in that fallback order.
 | `GET /v1/instruments?provider=coinbase` | Symbols |
 | `GET /v1/bars?instrument=&resolution=&start=&end=` | Bars; optional `provider` |
 
-- `resolution`: seconds, or a number with `s`, `m`, `h` or `d`.
+- `resolution`: `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `6h` or `1d` (or the same in seconds).
 - `start`, `end`: Unix seconds; `end` is excluded.
-- A request may cover at most 10,000 bars.
+- A request may cover at most 10,000 bars and five years.
 
 ## Example
 ```sh

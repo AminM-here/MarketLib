@@ -16,6 +16,12 @@ use serde::{Deserialize, Serialize};
 
 /// Largest number of bar periods one request may cover.
 pub const MAX_BARS: i64 = 10_000;
+/// Longest time one request may cover, about five years. Bars may have to be
+/// built from much finer data, so the bar count alone does not bound the work.
+pub const MAX_SPAN_SECS: i64 = 5 * 366 * 86_400;
+/// Bar lengths served, in seconds: 1m, 5m, 15m, 30m, 1h, 4h, 6h and 1d.
+/// Unusual lengths would be built from trades.
+pub const RESOLUTIONS: [u32; 8] = [60, 300, 900, 1_800, 3_600, 14_400, 21_600, 86_400];
 
 pub fn router(env: MarketEnv) -> Router {
     Router::new()
@@ -90,7 +96,7 @@ async fn instruments(
     Query(params): Query<InstrumentsParams>,
 ) -> Result<Json<Vec<String>>, ApiError> {
     let found = env.instruments(&ProviderId::new(params.provider)).await?;
-    Ok(Json(found.into_iter().map(|i| i.0).collect()))
+    Ok(Json(found.into_iter().map(String::from).collect()))
 }
 
 #[derive(Deserialize)]
@@ -138,6 +144,12 @@ async fn bars(
     Query(params): Query<BarsParams>,
 ) -> Result<Json<Bars>, ApiError> {
     let resolution = resolution(&params.resolution)?;
+    if !RESOLUTIONS.contains(&resolution.secs()) {
+        return Err(Error::Invalid("resolution must be 1m, 5m, 15m, 30m, 1h, 4h, 6h or 1d".into()).into());
+    }
+    if params.end.saturating_sub(params.start) > MAX_SPAN_SECS {
+        return Err(Error::Invalid("a request may cover at most five years".into()).into());
+    }
     if params.end.saturating_sub(params.start) / i64::from(resolution.secs()) > MAX_BARS {
         return Err(Error::Invalid(format!("a request may cover at most {MAX_BARS} bars")).into());
     }
@@ -145,7 +157,7 @@ async fn bars(
         Timestamp::from_secs(params.start),
         Timestamp::from_secs(params.end),
     )?;
-    let mut query = BarQuery::new(Instrument::new(params.instrument), resolution, range);
+    let mut query = BarQuery::new(Instrument::new(params.instrument)?, resolution, range);
     if let Some(id) = params.provider {
         query = query.provider(ProviderChoice::Prefer(vec![ProviderId::new(id)]));
     }

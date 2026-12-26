@@ -16,7 +16,7 @@ async fn main() -> marketlib_core::Result<()> {
         .build()?;
     let now = SystemClock.now();
     let ago = |secs| Timestamp(now.0 - Timestamp::from_secs(secs).0);
-    let btc = Instrument::new("BTC/USD");
+    let btc = Instrument::new("BTC/USD")?;
 
     let query = BarQuery::new(btc.clone(), Resolution::MINUTE, TimeRange::new(ago(600), now)?);
     let mut chunks = env.bars(query);

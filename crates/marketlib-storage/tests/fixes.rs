@@ -37,7 +37,7 @@ fn range(a: i64, b: i64) -> TimeRange {
 }
 
 fn query(resolution: Resolution, range: TimeRange) -> BarQuery {
-    BarQuery::new(Instrument::new(SYMBOL), resolution, range)
+    BarQuery::new(Instrument::new(SYMBOL).unwrap(), resolution, range)
 }
 
 async fn count(env: &MarketEnv, query: BarQuery) -> usize {
@@ -141,6 +141,32 @@ async fn an_empty_settled_range_falls_back() {
     assert_eq!(count(&env, query(Resolution::MINUTE, range(600, 900))).await, 5);
 }
 
+#[tokio::test]
+async fn spellings_share_a_cache_and_quotes_are_never_swapped() {
+    let fake = FakeAdapter::default();
+    let env = MarketEnv::builder(MemoryStore::default())
+        .adapter(fake.clone())
+        .clock(Arc::new(clock(1_000_000)))
+        .build()
+        .unwrap();
+    for spelling in ["FAKE/USD", "fake-usd"] {
+        let query = BarQuery::new(
+            Instrument::new(spelling).unwrap(),
+            Resolution::MINUTE,
+            range(0, 300),
+        );
+        assert_eq!(count(&env, query).await, 5);
+    }
+    assert_eq!(fake.calls(), 1);
+    let other = BarQuery::new(
+        Instrument::new("FAKE/USDT").unwrap(),
+        Resolution::MINUTE,
+        range(0, 300),
+    );
+    let first = env.bars(other).next().await.unwrap();
+    assert!(matches!(first, Err(Error::UnknownInstrument(_))));
+}
+
 #[test]
 fn a_cache_directory_has_one_owner() {
     let dir = tempfile::tempdir().unwrap();
@@ -156,7 +182,7 @@ fn many_appends_stay_in_few_files_and_can_be_replaced() {
     let store = ParquetStore::open(dir.path()).unwrap();
     let key = Dataset {
         provider: ProviderId::new("P"),
-        instrument: Instrument::new("X"),
+        instrument: Instrument::new("X/USD").unwrap(),
         kind: DataKind::Trades,
     };
     let trade = |i: i64, price| Trade {
@@ -170,7 +196,7 @@ fn many_appends_stay_in_few_files_and_can_be_replaced() {
             .write(&key, range(i, i + 1), &Records::Trades(vec![trade(i, 1)]))
             .unwrap();
     }
-    let files = std::fs::read_dir(dir.path().join("data/P/X/trades"))
+    let files = std::fs::read_dir(dir.path().join("data/P/X%2FUSD/trades"))
         .unwrap()
         .count();
     assert!(files <= 10, "{files} files");

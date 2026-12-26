@@ -122,14 +122,14 @@ impl Adapter for Wallex {
                     "USDT" => "USDT",
                     _ => return None,
                 };
-                Some(Instrument::new(format!("{}/{quote}", m.base_asset)))
+                Instrument::new(format!("{}/{quote}", m.base_asset)).ok()
             })
             .collect())
     }
 
     async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
         let query = [("symbol", symbol(instrument)?)];
-        let body = self.http.get("/v1/depth", &query, &instrument.0).await?;
+        let body = self.http.get("/v1/depth", &query, instrument.as_str()).await?;
         let data: Response<Depth> = serde_json::from_str(&body).map_err(bad)?;
         let side = |rows: &[RawLevel]| {
             rows.iter()
@@ -165,7 +165,7 @@ impl Adapter for Wallex {
 
     async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
         let query = [("symbol", symbol(instrument)?)];
-        let body = self.http.get("/v1/trades", &query, &instrument.0).await?;
+        let body = self.http.get("/v1/trades", &query, instrument.as_str()).await?;
         let data: Response<Trades> = serde_json::from_str(&body).map_err(bad)?;
         let trades = data
             .result

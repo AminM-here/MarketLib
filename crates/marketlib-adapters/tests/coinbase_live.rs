@@ -41,7 +41,7 @@ async fn decodes_the_feed_and_detects_missed_trades() {
     ])
     .await;
     let stream = coinbase(url)
-        .stream(&[Instrument::new("BTC/USD")], &CHANNELS)
+        .stream(&[Instrument::new("BTC/USD").unwrap()], &CHANNELS)
         .await
         .unwrap();
     let data: Vec<EventData> = stream.map(|f| f.unwrap().data).collect().await;
@@ -57,7 +57,7 @@ async fn decodes_the_feed_and_detects_missed_trades() {
 async fn a_refused_subscription_is_an_error() {
     let url = feed_server(&[r#"{"type":"error","message":"Failed to subscribe"}"#]).await;
     let result = coinbase(url)
-        .stream(&[Instrument::new("BTC/USD")], &CHANNELS)
+        .stream(&[Instrument::new("BTC/USD").unwrap()], &CHANNELS)
         .await;
     assert!(matches!(result, Err(Error::Provider(_))));
 }
@@ -69,7 +69,7 @@ async fn secure_connections_can_be_configured() {
     let url = format!("wss://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { drop(listener.accept().await) });
     let result = coinbase(url)
-        .stream(&[Instrument::new("BTC/USD")], &CHANNELS)
+        .stream(&[Instrument::new("BTC/USD").unwrap()], &CHANNELS)
         .await;
     assert!(matches!(result, Err(Error::Transient(_))));
 }

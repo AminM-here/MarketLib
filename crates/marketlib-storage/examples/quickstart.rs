@@ -12,7 +12,7 @@ async fn main() -> marketlib_core::Result<()> {
         .build()?;
 
     let range = TimeRange::new(Timestamp::from_secs(0), Timestamp::from_secs(300))?;
-    let query = BarQuery::new(Instrument::new(SYMBOL), Resolution::MINUTE, range);
+    let query = BarQuery::new(Instrument::new(SYMBOL)?, Resolution::MINUTE, range);
 
     let mut chunks = env.bars(query);
     while let Some(chunk) = chunks.try_next().await? {

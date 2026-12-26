@@ -89,8 +89,8 @@ pub async fn candles(
                     .to_string(),
             ),
         ];
-        let body = http.get(path, &query, &instrument.0).await?;
-        let parsed = parse(&body, resolution, &instrument.0)?;
+        let body = http.get(path, &query, instrument.as_str()).await?;
+        let parsed = parse(&body, resolution, instrument.as_str())?;
         bars.extend(parsed.into_iter().filter(|b| piece.contains(b.time)));
     }
     bars.sort_by_key(|b| b.time);

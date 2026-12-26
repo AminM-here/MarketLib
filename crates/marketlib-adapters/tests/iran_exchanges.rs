@@ -44,7 +44,7 @@ fn range(a: i64, b: i64) -> TimeRange {
 }
 
 fn btc_irt() -> Instrument {
-    Instrument::new("BTC/IRT")
+    Instrument::new("BTC/IRT").unwrap()
 }
 
 const CANDLES: &str =
@@ -110,7 +110,7 @@ async fn wallex_uses_tmn_and_reports_unknown_symbols() {
         .await
         .unwrap();
     assert_eq!(bars[1].volume.to_string(), "0.00001");
-    let unknown = Instrument::new("NOPE/IRT");
+    let unknown = Instrument::new("NOPE/IRT").unwrap();
     let result = wallex
         .fetch_bars(&unknown, Resolution::MINUTE, range(60, 180))
         .await;
@@ -131,7 +131,7 @@ async fn bitpin_reads_trades_with_fractional_seconds() {
     assert_eq!(trades.len(), 1);
     assert_eq!(trades[0].time.0, 100_250_000_000);
     let other = bitpin
-        .fetch_trades(&Instrument::new("BTC/USD"), range(60, 120))
+        .fetch_trades(&Instrument::new("BTC/USD").unwrap(), range(60, 120))
         .await;
     assert!(matches!(other, Err(Error::UnknownInstrument(_))));
 }

@@ -30,12 +30,7 @@ pub struct Coinbase {
 
 /// `BTC/USD` is `BTC-USD` at Coinbase.
 fn product(instrument: &Instrument) -> Result<String> {
-    let id = instrument.0.replace('/', "-");
-    if !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-        Ok(id)
-    } else {
-        Err(Error::UnknownInstrument(instrument.0.clone()))
-    }
+    Ok(format!("{}-{}", instrument.base(), instrument.quote()))
 }
 
 fn seconds(time: Timestamp) -> i64 {
@@ -92,14 +87,14 @@ impl Adapter for Coinbase {
 
     async fn instrument(&self, instrument: &Instrument) -> Result<InstrumentInfo> {
         let path = format!("/products/{}", product(instrument)?);
-        let body = self.http.get(&path, &[], &instrument.0).await?;
+        let body = self.http.get(&path, &[], instrument.as_str()).await?;
         parse::rules(&body, instrument)
     }
 
     async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
         let path = format!("/products/{}/book", product(instrument)?);
         let query = [("level", "2".to_string())];
-        let body = self.http.get(&path, &query, &instrument.0).await?;
+        let body = self.http.get(&path, &query, instrument.as_str()).await?;
         parse::book(&body, depth)
     }
 
@@ -133,7 +128,7 @@ impl Adapter for Coinbase {
                 ("start", seconds(piece.start).to_string()),
                 ("end", last.max(seconds(piece.start)).to_string()),
             ];
-            let body = self.http.get(&path, &query, &instrument.0).await?;
+            let body = self.http.get(&path, &query, instrument.as_str()).await?;
             bars.extend(
                 parse::candles(&body)?
                     .into_iter()
@@ -145,6 +140,7 @@ impl Adapter for Coinbase {
     }
 
     async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
-        self.trades_in(&product(instrument)?, &instrument.0, range).await
+        self.trades_in(&product(instrument)?, instrument.as_str(), range)
+            .await
     }
 }

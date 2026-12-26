@@ -49,7 +49,7 @@ fn kind_name(kind: DataKind) -> Result<String> {
 fn relative_dir(dataset: &Dataset) -> Result<PathBuf> {
     Ok([
         file_name(&dataset.provider.0),
-        file_name(&dataset.instrument.0),
+        file_name(dataset.instrument.as_str()),
         kind_name(dataset.kind)?,
     ]
     .iter()
@@ -354,9 +354,9 @@ impl Store for ParquetStore {
                 .prepare_cached(
                     "INSERT INTO events (provider, instrument, received, event) VALUES (?1, ?2, ?3, ?4)",
                 )
-                .and_then(|mut q| q.execute(params![e.provider.0, e.instrument.0, e.received.0, text]))
+                .and_then(|mut q| q.execute(params![e.provider.0, e.instrument.as_str(), e.received.0, text]))
                 .map_err(failed)?;
-            keys.insert((&e.provider.0, &e.instrument.0));
+            keys.insert((&e.provider.0, e.instrument.as_str()));
         }
         for (provider, instrument) in keys {
             transaction
@@ -381,7 +381,7 @@ impl Store for ParquetStore {
             .query_map(
                 params![
                     query.provider.0,
-                    query.instrument.0,
+                    query.instrument.as_str(),
                     query.range.start.0,
                     query.range.end.0,
                     after as i64,

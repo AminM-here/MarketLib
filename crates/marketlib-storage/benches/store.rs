@@ -23,7 +23,7 @@ fn range(from: i64, to: i64) -> TimeRange {
 fn dataset(kind: DataKind) -> Dataset {
     Dataset {
         provider: ProviderId::new("bench"),
-        instrument: Instrument::new("BTC/USD"),
+        instrument: Instrument::new("BTC/USD").unwrap(),
         kind,
     }
 }

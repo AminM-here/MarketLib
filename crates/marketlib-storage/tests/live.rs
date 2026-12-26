@@ -18,7 +18,7 @@ fn id() -> ProviderId {
 }
 
 fn symbol() -> Instrument {
-    Instrument::new(SYMBOL)
+    Instrument::new(SYMBOL).unwrap()
 }
 
 async fn next(events: &mut Subscription) -> Event {

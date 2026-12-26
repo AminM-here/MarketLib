@@ -44,7 +44,7 @@ fn range(a: i64, b: i64) -> TimeRange {
 }
 
 fn minutes(a: i64, b: i64) -> BarQuery {
-    BarQuery::new(Instrument::new(SYMBOL), Resolution::MINUTE, range(a, b))
+    BarQuery::new(Instrument::new(SYMBOL).unwrap(), Resolution::MINUTE, range(a, b))
 }
 
 async fn bars(env: &MarketEnv, query: BarQuery) -> Result<Vec<Bar>> {
@@ -105,7 +105,7 @@ async fn disk_and_memory_agree_across_partitions_and_invalidation() {
 #[tokio::test]
 async fn built_bars_match_native_ones() {
     let five = Resolution::from_secs(300).unwrap();
-    let query = || BarQuery::new(Instrument::new(SYMBOL), five, range(0, 3_600));
+    let query = || BarQuery::new(Instrument::new(SYMBOL).unwrap(), five, range(0, 3_600));
     let from_minutes = env(MemoryStore::default(), FakeAdapter::default(), NOW);
     let from_trades = env(
         MemoryStore::default(),

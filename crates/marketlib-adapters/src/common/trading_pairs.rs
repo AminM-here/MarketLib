@@ -5,10 +5,9 @@
 use marketlib_core::{Error, Instrument, Result, TimeRange, Trade};
 
 pub fn pair(instrument: &Instrument) -> Result<(&str, &str)> {
-    let valid = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
-    match instrument.0.split_once('/') {
-        Some((base, quote @ ("IRT" | "USDT"))) if valid(base) => Ok((base, quote)),
-        _ => Err(Error::UnknownInstrument(instrument.0.clone())),
+    match instrument.quote() {
+        quote @ ("IRT" | "USDT") => Ok((instrument.base(), quote)),
+        _ => Err(Error::UnknownInstrument(instrument.to_string())),
     }
 }
 

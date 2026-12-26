@@ -67,8 +67,8 @@ impl FakeAdapter {
     }
 
     fn check(&self, instrument: &Instrument) -> Result<()> {
-        if instrument.0 != SYMBOL {
-            return Err(Error::UnknownInstrument(instrument.0.clone()));
+        if instrument.as_str() != SYMBOL {
+            return Err(Error::UnknownInstrument(instrument.to_string()));
         }
         Ok(())
     }
@@ -81,8 +81,8 @@ impl FakeAdapter {
         if failing.is_ok() {
             return Err(Error::Transient("injected".into()));
         }
-        if instrument.0 != SYMBOL {
-            return Err(Error::UnknownInstrument(instrument.0.clone()));
+        if instrument.as_str() != SYMBOL {
+            return Err(Error::UnknownInstrument(instrument.to_string()));
         }
         Ok(())
     }
@@ -118,7 +118,7 @@ impl Adapter for FakeAdapter {
     }
 
     async fn instruments(&self) -> Result<Vec<Instrument>> {
-        Ok(vec![Instrument::new(SYMBOL)])
+        Ok(vec![Instrument::new(SYMBOL)?])
     }
 
     async fn instrument(&self, instrument: &Instrument) -> Result<InstrumentInfo> {
