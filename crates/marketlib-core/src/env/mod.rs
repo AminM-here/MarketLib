@@ -30,6 +30,8 @@ pub enum Source {
 pub struct Chunk {
     pub provider: ProviderId,
     pub source: Source,
+    /// What the records are.
+    pub kind: DataKind,
     /// The period this chunk answers for.
     pub range: TimeRange,
     pub records: Records,
@@ -58,6 +60,7 @@ struct Inner {
     attempts: u32,
     retry_delay: Duration,
     trade_poll: Duration,
+    recheck: Duration,
 }
 
 /// Entry point to market data. Cheap to clone.
@@ -73,6 +76,7 @@ pub struct Builder {
     attempts: u32,
     retry_delay: Duration,
     trade_poll: Duration,
+    recheck: Duration,
 }
 
 impl Builder {
@@ -99,6 +103,13 @@ impl Builder {
         self
     }
 
+    /// How long a period without data is asked for again, in case the provider
+    /// publishes late. Default: one hour.
+    pub fn recheck(mut self, window: Duration) -> Self {
+        self.recheck = window;
+        self
+    }
+
     pub fn build(self) -> Result<MarketEnv> {
         let mut providers: Vec<Provider> = Vec::new();
         for adapter in self.adapters {
@@ -119,6 +130,7 @@ impl Builder {
                 attempts: self.attempts,
                 retry_delay: self.retry_delay,
                 trade_poll: self.trade_poll,
+                recheck: self.recheck,
             }),
         })
     }
@@ -133,6 +145,7 @@ impl MarketEnv {
             attempts: 3,
             retry_delay: Duration::from_millis(500),
             trade_poll: Duration::from_secs(1),
+            recheck: Duration::from_secs(3_600),
         }
     }
 

@@ -63,6 +63,7 @@ impl Adapter for Bitpin {
     fn capabilities(&self) -> Capabilities {
         let mut caps = Capabilities::default();
         caps.trades = true;
+        caps.retries_requests = true;
         caps.publish_delay = Duration::from_secs(10);
         caps
     }

@@ -23,6 +23,8 @@ pub struct Capabilities {
     pub publish_delay: Duration,
     /// Minimum pause between calls, to respect rate limits.
     pub min_request_interval: Duration,
+    /// The adapter retries each request itself, so whole fetches are not retried.
+    pub retries_requests: bool,
 }
 
 /// A data source. Implement the fetch methods your source supports.

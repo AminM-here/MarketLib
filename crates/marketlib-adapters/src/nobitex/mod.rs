@@ -84,6 +84,7 @@ impl Adapter for Nobitex {
             .filter_map(|s| Resolution::from_secs(*s).ok())
             .collect();
         caps.trades = true;
+        caps.retries_requests = true;
         caps.publish_delay = Duration::from_secs(10);
         caps
     }

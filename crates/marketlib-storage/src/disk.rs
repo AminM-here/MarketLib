@@ -1,7 +1,8 @@
 //! Parquet files for data, SQLite for the index of fetched ranges.
 //!
-//! Layout: `data/<provider>/<instrument>/<kind>/<partition start>.parquet`.
-//! Meant for one process at a time.
+//! Layout: `data/<provider>/<instrument>/<kind>/<partition>.<seq>.<first>.<last>.parquet`.
+//! A partition is split into parts with separate time ranges, so new data is
+//! written without rewriting old data. A lock file keeps other processes out.
 
 use std::{
     collections::BTreeSet,
@@ -22,6 +23,8 @@ use crate::{
 pub struct ParquetStore {
     root: PathBuf,
     index: Mutex<Connection>,
+    /// Held for the life of the store.
+    _lock: fs::File,
 }
 
 /// Escapes all but a safe set, also keeping names distinct on
@@ -65,10 +68,125 @@ fn partition_of(time: Timestamp, span: i64) -> i64 {
     time.0.saturating_sub(time.0.rem_euclid(span))
 }
 
+/// One data file and the times of its first and last record.
+struct Part {
+    path: PathBuf,
+    partition: i64,
+    /// A higher number replaces overlapping parts left behind by a crash.
+    seq: u64,
+    first: i64,
+    last: i64,
+}
+
+impl Part {
+    fn parse(path: PathBuf, span: i64) -> Option<Self> {
+        if path.extension()? != "parquet" {
+            return None;
+        }
+        let fields: Vec<&str> = path.file_stem()?.to_str()?.split('.').collect();
+        let partition: i64 = fields.first()?.parse().ok()?;
+        let (seq, first, last) = match fields.as_slice() {
+            // Written by an earlier version: one file per partition.
+            [_] => (0, partition, partition.saturating_add(span - 1)),
+            [_, seq, first, last] => (seq.parse().ok()?, first.parse().ok()?, last.parse().ok()?),
+            _ => return None,
+        };
+        Some(Self {
+            path,
+            partition,
+            seq,
+            first,
+            last,
+        })
+    }
+
+    fn overlaps(&self, range: TimeRange) -> bool {
+        self.first < range.end.0 && self.last >= range.start.0
+    }
+
+    fn size(&self) -> Result<u64> {
+        Ok(fs::metadata(&self.path).map_err(failed)?.len())
+    }
+}
+
+/// The live parts in time order. Removes any superseded by a newer one.
+fn list(dir: &Path, span: i64) -> Result<Vec<Part>> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).map_err(failed)? {
+        found.extend(Part::parse(entry.map_err(failed)?.path(), span));
+    }
+    found.sort_by_key(|p| (p.partition, std::cmp::Reverse(p.seq)));
+    let mut live: Vec<Part> = Vec::new();
+    for part in found {
+        let superseded = live
+            .iter()
+            .rev()
+            .take_while(|p| p.partition == part.partition)
+            .any(|p| p.first <= part.last && part.first <= p.last);
+        if superseded {
+            fs::remove_file(&part.path).map_err(failed)?;
+        } else {
+            live.push(part);
+        }
+    }
+    live.sort_by_key(|p| (p.partition, p.first));
+    Ok(live)
+}
+
+fn times(records: &Records) -> Result<Vec<Timestamp>> {
+    match records {
+        Records::Bars(v) => Ok(v.iter().map(|b| b.time).collect()),
+        Records::Trades(v) => Ok(v.iter().map(|t| t.time).collect()),
+        _ => Err(failed("unsupported record type")),
+    }
+}
+
+fn load_all(parts: &[Part], kind: DataKind) -> Result<Records> {
+    let mut all = empty(kind);
+    for part in parts {
+        match (&mut all, columns::load(&part.path, kind)?) {
+            (Records::Bars(a), Records::Bars(b)) => a.extend(b),
+            (Records::Trades(a), Records::Trades(b)) => a.extend(b),
+            _ => return Err(failed("record type does not match the dataset")),
+        }
+    }
+    Ok(all)
+}
+
+/// Saves sorted records as a new part, unless there are none.
+fn save(dir: &Path, partition: i64, seq: u64, records: &Records) -> Result<Option<Part>> {
+    let times = times(records)?;
+    let (Some(first), Some(last)) = (times.iter().min(), times.iter().max()) else {
+        return Ok(None);
+    };
+    fs::create_dir_all(dir).map_err(failed)?;
+    let path = dir.join(format!("{partition}.{seq}.{}.{}.parquet", first.0, last.0));
+    columns::save(&path, records)?;
+    Ok(Some(Part {
+        path,
+        partition,
+        seq,
+        first: first.0,
+        last: last.0,
+    }))
+}
+
+fn remove(parts: &[Part]) -> Result<()> {
+    parts
+        .iter()
+        .try_for_each(|p| fs::remove_file(&p.path).map_err(failed))
+}
+
 impl ParquetStore {
     pub fn open(root: impl AsRef<Path>) -> Result<Self> {
         let root = root.as_ref().to_path_buf();
         fs::create_dir_all(&root).map_err(failed)?;
+        let lock = fs::File::create(root.join("lock")).map_err(failed)?;
+        lock.try_lock()
+            .map_err(|e| failed(format!("cache directory is in use by another store: {e}")))?;
         let index = Connection::open(root.join("index.sqlite")).map_err(failed)?;
         index
             .execute_batch(
@@ -83,6 +201,7 @@ impl ParquetStore {
         Ok(Self {
             root,
             index: Mutex::new(index),
+            _lock: lock,
         })
     }
 
@@ -90,40 +209,52 @@ impl ParquetStore {
         self.index.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Starts of the existing files that overlap `range`.
-    fn partitions(&self, dir: &Path, span: i64, range: TimeRange) -> Result<BTreeSet<i64>> {
-        if !dir.exists() {
-            return Ok(BTreeSet::new());
-        }
-        let mut found = BTreeSet::new();
-        for entry in fs::read_dir(dir).map_err(failed)? {
-            let path = entry.map_err(failed)?.path();
-            if path.extension().is_none_or(|e| e != "parquet") {
-                continue;
+    /// Writes `new` over `range` within one partition. Only the parts that
+    /// overlap are read; a plain append reads none.
+    fn rewrite_partition(
+        dir: &Path,
+        kind: DataKind,
+        partition: i64,
+        range: TimeRange,
+        new: &Records,
+    ) -> Result<()> {
+        let parts: Vec<Part> = list(dir, partition_span(kind))?
+            .into_iter()
+            .filter(|p| p.partition == partition)
+            .collect();
+        let mut next = parts.iter().map(|p| p.seq).max().unwrap_or(0) + 1;
+        let (overlapping, kept): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(|p| p.overlaps(range));
+        let mut records = load_all(&overlapping, kind)?;
+        merge::replace(&mut records, range, new)?;
+        let mut current = save(dir, partition, next, &records)?;
+        remove(&overlapping)?;
+
+        // Merge with the part before while it is not much larger, which keeps
+        // the number of parts small at a logarithmic cost per record.
+        let mut earlier: Vec<Part> = kept;
+        while let Some(part) = current.take() {
+            earlier.retain(|p| p.first < part.first);
+            let Some(before) = earlier.pop() else { break };
+            if part.size()?.saturating_mul(2) < before.size()? {
+                break;
             }
-            let start = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .and_then(|s| s.parse::<i64>().ok());
-            if let Some(start) = start {
-                if start < range.end.0 && start.saturating_add(span) > range.start.0 {
-                    found.insert(start);
-                }
-            }
+            let pair = [before, part];
+            next += 1;
+            current = save(dir, partition, next, &load_all(&pair, kind)?)?;
+            remove(&pair)?;
         }
-        Ok(found)
+        Ok(())
     }
 
-    /// Rewrites every file that has data in `range` or receives some.
     fn rewrite(&self, dataset: &Dataset, range: TimeRange, new: &Records) -> Result<()> {
         let dir = self.root.join("data").join(relative_dir(dataset)?);
         let span = partition_span(dataset.kind);
-        let mut touched = self.partitions(&dir, span, range)?;
-        let times: Vec<Timestamp> = match new {
-            Records::Bars(v) => v.iter().map(|b| b.time).collect(),
-            Records::Trades(v) => v.iter().map(|t| t.time).collect(),
-            _ => return Err(failed("unsupported record type")),
-        };
+        let mut touched: BTreeSet<i64> = list(&dir, span)?
+            .iter()
+            .filter(|p| p.overlaps(range))
+            .map(|p| p.partition)
+            .collect();
+        let times = times(new)?;
         touched.extend(
             times
                 .into_iter()
@@ -131,26 +262,11 @@ impl ParquetStore {
                 .map(|t| partition_of(t, span)),
         );
         for start in touched {
-            let path = dir.join(format!("{start}.parquet"));
-            let mut records = if path.exists() {
-                columns::load(&path, dataset.kind)?
-            } else {
-                empty(dataset.kind)
-            };
-            let end = start.saturating_add(span);
             let part = TimeRange {
                 start: range.start.max(Timestamp(start)),
-                end: range.end.min(Timestamp(end)),
+                end: range.end.min(Timestamp(start.saturating_add(span))),
             };
-            merge::replace(&mut records, part, new)?;
-            if records.is_empty() {
-                if path.exists() {
-                    fs::remove_file(&path).map_err(failed)?;
-                }
-            } else {
-                fs::create_dir_all(&dir).map_err(failed)?;
-                columns::save(&path, &records)?;
-            }
+            Self::rewrite_partition(&dir, dataset.kind, start, part, new)?;
         }
         Ok(())
     }
@@ -212,15 +328,11 @@ impl Store for ParquetStore {
     fn read(&self, dataset: &Dataset, range: TimeRange) -> Result<Records> {
         let _guard = self.lock();
         let dir = self.root.join("data").join(relative_dir(dataset)?);
-        let mut all = empty(dataset.kind);
-        for start in self.partitions(&dir, partition_span(dataset.kind), range)? {
-            let part = columns::load(&dir.join(format!("{start}.parquet")), dataset.kind)?;
-            match (&mut all, part) {
-                (Records::Bars(a), Records::Bars(b)) => a.extend(b),
-                (Records::Trades(a), Records::Trades(b)) => a.extend(b),
-                _ => return Err(failed("record type does not match the dataset")),
-            }
-        }
+        let parts: Vec<Part> = list(&dir, partition_span(dataset.kind))?
+            .into_iter()
+            .filter(|p| p.overlaps(range))
+            .collect();
+        let mut all = load_all(&parts, dataset.kind)?;
         all.normalize(range);
         Ok(all)
     }

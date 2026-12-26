@@ -4,6 +4,8 @@ use marketlib_core::{Error, Result};
 use tokio::{sync::Mutex, time::Instant};
 
 const ATTEMPTS: u32 = 3;
+/// A longer requested wait is left to the caller.
+const MAX_WAIT: Duration = Duration::from_secs(30);
 
 /// Paced GET requests with retries. Pagination makes many requests per fetch,
 /// so both are handled per request here.
@@ -40,9 +42,15 @@ impl Http {
         *last = Some(Instant::now());
     }
 
-    async fn once(&self, path: &str, query: &[(&str, String)], subject: &str) -> Result<String> {
+    /// On a temporary failure, also returns the wait the server asked for.
+    async fn once(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+        subject: &str,
+    ) -> std::result::Result<String, (Error, Option<Duration>)> {
         self.pace().await;
-        let transient = |e: reqwest::Error| Error::Transient(e.to_string());
+        let transient = |e: reqwest::Error| (Error::Transient(e.to_string()), None);
         let url = format!("{}{path}", self.base_url);
         let response = self
             .client
@@ -52,30 +60,37 @@ impl Http {
             .await
             .map_err(transient)?;
         let status = response.status();
+        let wait = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok()?.parse().ok())
+            .map(Duration::from_secs);
         let body = response.text().await.map_err(transient)?;
         match status.as_u16() {
             200..=299 => Ok(body),
-            404 => Err(Error::UnknownInstrument(subject.to_string())),
-            429 | 500..=599 => Err(Error::Transient(format!("{} returned {status}", self.name))),
+            404 => Err((Error::UnknownInstrument(subject.to_string()), None)),
+            429 | 500..=599 => Err((Error::Transient(format!("{} returned {status}", self.name)), wait)),
             _ => {
                 let detail: String = body.chars().take(200).collect();
-                Err(Error::Provider(format!(
-                    "{} returned {status}: {detail}",
-                    self.name
-                )))
+                let message = format!("{} returned {status}: {detail}", self.name);
+                Err((Error::Provider(message), None))
             }
         }
     }
 
     pub async fn get(&self, path: &str, query: &[(&str, String)], subject: &str) -> Result<String> {
         let mut delay = Duration::from_millis(500);
-        for _ in 1..ATTEMPTS {
+        for attempt in 1.. {
             match self.once(path, query, subject).await {
-                Err(Error::Transient(_)) => tokio::time::sleep(delay).await,
-                done => return done,
+                Err((Error::Transient(_), wait))
+                    if attempt < ATTEMPTS && wait.is_none_or(|w| w <= MAX_WAIT) =>
+                {
+                    tokio::time::sleep(wait.unwrap_or(delay)).await;
+                    delay *= 2;
+                }
+                done => return done.map_err(|(e, _)| e),
             }
-            delay *= 2;
         }
-        self.once(path, query, subject).await
+        unreachable!("the last attempt always returns")
     }
 }

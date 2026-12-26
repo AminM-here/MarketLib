@@ -9,6 +9,7 @@
 | `.adapter(adapter)` | Register a provider; order sets the fallback order |
 | `.retry(attempts, delay)` | Retries for temporary failures |
 | `.trade_poll(interval)` | How often `watch` checks for trades |
+| `.recheck(window)` | How long empty periods are asked for again (default 1 hour) |
 | `.clock(clock)` | Replace the time source |
 | `.build()` | Create the `MarketEnv` |
 
@@ -67,7 +68,7 @@ These name one provider, with no fallback.
 ### Results
 | Type | Fields |
 |---|---|
-| `Chunk` | `provider`, `source`, `range`, `records` |
+| `Chunk` | `provider`, `source`, `kind`, `range`, `records` |
 | `Coverage` | `provider`, `covered`, `missing` |
 | `Bar` | `time`, `open`, `high`, `low`, `close`, `volume` |
 | `Trade` | `time`, `price`, `quantity`, `id` |

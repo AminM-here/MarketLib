@@ -30,12 +30,13 @@ Bars come from native bars first, then finer bars, then trades. Results say whet
 - `watch` polls; `subscribe` streams over WebSocket where an adapter supports it.
 - Gaps are filled on start and after failures through the read path.
 - Only closed bars are stored.
-- Planned: batched trade writes, and consumers sharing one connection.
+- After a temporary error it retries with a short backoff.
+- Planned: consumers sharing one connection.
 
 ## Adapters
 An adapter returns a whole range or fails; `Unavailable` marks history it does not offer.
 
-Each declares native bar lengths, trade support, publish delay and request pacing. `MarketEnv` retries temporary failures; an adapter that paginates, such as Coinbase, also paces and retries each request.
+Each declares native bar lengths, trade support, publish delay and request pacing. Temporary failures are retried in one place: per request by web adapters (honoring `Retry-After`), otherwise per fetch by `MarketEnv`.
 
 ## Storage
 - Series in Parquet, partitioned by provider, instrument and time.
@@ -43,7 +44,9 @@ Each declares native bar lengths, trade support, publish delay and request pacin
 - Data from different providers is never mixed within a stored series.
 - One process at a time may use a cache directory.
 - `MemoryStore` is a standalone store. A memory cache over the disk store is planned.
-- Known limit: a write rewrites its whole partition ([issue #3](https://github.com/AminM-here/MarketLib/issues/3)).
+- A partition is split into parts with separate time ranges, so appends do not rewrite old data; similar-sized parts are merged.
+- A lock file allows one store per cache directory.
+- Recent periods without data are not marked as fetched, so late publications are picked up.
 
 ## Extension
 | To add | Extend through |

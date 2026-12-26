@@ -6,6 +6,7 @@ use async_stream::try_stream;
 use futures::StreamExt;
 
 use super::{Chunk, ChunkStream, Coverage, Inner, Provider, Source};
+use crate::Timestamp;
 use crate::{
     aggregate, Bar, CachePolicy, Capabilities, DataKind, Dataset, Error, ProviderChoice, Records, Request,
     Resolution, Result, Store, TimeRange,
@@ -110,11 +111,16 @@ async fn call_adapter(provider: &Provider, dataset: &Dataset, range: TimeRange) 
 }
 
 async fn fetch(inner: &Inner, provider: &Provider, dataset: &Dataset, range: TimeRange) -> Result<Records> {
+    let attempts = if provider.adapter.capabilities().retries_requests {
+        1
+    } else {
+        inner.attempts
+    };
     let mut delay = inner.retry_delay;
     let mut attempt = 1;
     loop {
         match call_adapter(provider, dataset, range).await {
-            Err(Error::Transient(_)) if attempt < inner.attempts => {
+            Err(Error::Transient(_)) if attempt < attempts => {
                 tokio::time::sleep(delay).await;
                 delay *= 2;
                 attempt += 1;
@@ -126,6 +132,45 @@ async fn fetch(inner: &Inner, provider: &Provider, dataset: &Dataset, range: Tim
             Err(e) => return Err(e),
         }
     }
+}
+
+/// The parts of a fetched range to mark as done. Before `horizon` that is all of
+/// it; later, only where data arrived, so late publications are asked for again.
+fn confirmed(piece: TimeRange, records: &Records, kind: DataKind, horizon: Timestamp) -> Vec<TimeRange> {
+    if piece.end <= horizon {
+        return vec![piece];
+    }
+    let mut out = Vec::new();
+    if piece.start < horizon {
+        out.push(TimeRange {
+            start: piece.start,
+            end: horizon,
+        });
+    }
+    let recent = piece.start.max(horizon);
+    let mut add = |start: Timestamp, end: Timestamp| {
+        let (start, end) = (start.max(recent), end.min(piece.end));
+        if start >= end {
+            return;
+        }
+        match out.last_mut() {
+            Some(last) if last.end >= start => last.end = last.end.max(end),
+            _ => out.push(TimeRange { start, end }),
+        }
+    };
+    match (records, kind) {
+        (Records::Bars(bars), DataKind::Bars(res)) => bars
+            .iter()
+            .for_each(|b| add(b.time, b.time.saturating_add(res.duration()))),
+        // Trades are published in order, so only the empty tail is in doubt.
+        (Records::Trades(trades), _) => {
+            if let Some(last) = trades.last() {
+                add(recent, last.time.saturating_add(Duration::from_nanos(1)))
+            }
+        }
+        _ => {}
+    }
+    out
 }
 
 /// Makes sure `range` of the source data is cached, then returns it.
@@ -149,8 +194,13 @@ async fn load(
     let span = window(dataset.kind, dataset.kind);
     for piece in missing.into_iter().flat_map(|gap| gap.split(span)) {
         let records = fetch(inner, provider, &dataset, piece).await?;
+        let horizon = inner.clock.now().saturating_sub(inner.recheck);
+        let ranges = confirmed(piece, &records, dataset.kind, horizon);
         let key = dataset.clone();
-        blocking(&inner.store, move |s| s.write(&key, piece, &records)).await?;
+        blocking(&inner.store, move |s| {
+            ranges.into_iter().try_for_each(|r| s.write(&key, r, &records))
+        })
+        .await?;
     }
     blocking(&inner.store, move |s| s.read(&dataset, range)).await
 }
@@ -183,6 +233,7 @@ async fn chunk(
     Ok(Chunk {
         provider: id,
         source,
+        kind: request.kind,
         range,
         records,
     })
@@ -192,21 +243,29 @@ async fn chunk(
 pub(super) fn stream(inner: Arc<Inner>, request: Request) -> ChunkStream {
     try_stream! {
         let mut chosen = None;
-        let mut failure = Error::NoProvider;
+        let mut failure = None;
+        let mut nothing_due = false;
         for (_, provider, source) in candidates(&inner, &request) {
             let range = settled_range(&inner, &request, &provider.adapter.capabilities());
             let mut windows = range.split(window(request.kind, source));
-            let Some(first) = windows.next() else { return };
+            let Some(first) = windows.next() else {
+                nothing_due = true;
+                continue;
+            };
             match chunk(&inner, provider, &request, source, first).await {
                 Ok(c) => {
                     chosen = Some((provider, source, windows, c));
                     break;
                 }
-                Err(e) => failure = e,
+                Err(e) => failure = Some(e),
             }
         }
         let Some((provider, source, windows, first)) = chosen else {
-            Err(failure)?;
+            match failure {
+                Some(e) => Err(e)?,
+                None if nothing_due => {}
+                None => Err(Error::NoProvider)?,
+            }
             return;
         };
         // Empty chunks are still emitted so `watch` can track progress.

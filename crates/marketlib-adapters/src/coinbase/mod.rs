@@ -78,6 +78,7 @@ impl Adapter for Coinbase {
             .filter_map(|s| Resolution::from_secs(*s).ok())
             .collect();
         caps.trades = true;
+        caps.retries_requests = true;
         caps.channels = vec![Channel::Trades, Channel::Quotes, Channel::Book];
         // A safety margin so late data is not cached as complete.
         caps.publish_delay = Duration::from_secs(10);

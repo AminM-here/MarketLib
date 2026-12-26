@@ -73,10 +73,16 @@ fn append(c: &mut Criterion) {
     let key = dataset(DataKind::Trades);
     for size in DAY_SIZES {
         let (_dir, store) = filled(DataKind::Trades, range(0, 86_399), &day_of_trades(size));
-        // The same second is replaced each time, so the day does not grow.
-        let one = Records::Trades(vec![trade(at(86_399), size)]);
+        // Each iteration adds a new trade, as `watch` would, merges included.
+        let mut next = at(86_399).0;
         group.bench_function(BenchmarkId::from_parameter(size), |b| {
-            b.iter(|| store.write(&key, range(86_399, 86_400), &one).unwrap())
+            b.iter(|| {
+                let time = Timestamp(next);
+                next += 1;
+                let one = Records::Trades(vec![trade(time, size)]);
+                let range = TimeRange::new(time, Timestamp(next)).unwrap();
+                store.write(&key, range, &one).unwrap()
+            })
         });
     }
     group.finish();

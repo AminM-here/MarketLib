@@ -93,6 +93,7 @@ async fn recordings_survive_restart_in_order() {
         seen.push(next(&mut events).await);
     }
     drop(events);
+    drop(first);
     tokio::time::sleep(Duration::from_millis(600)).await;
 
     let second = env(ParquetStore::open(dir.path()).unwrap(), FakeAdapter::default());
