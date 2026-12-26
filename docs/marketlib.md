@@ -1,4 +1,61 @@
-# Usage
+# Using MarketLib
+
+## Add it to a project
+```toml
+[dependencies]
+marketlib-core = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
+marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
+marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
+futures = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+```
+
+## Get bars
+```rust
+use futures::TryStreamExt;
+use marketlib_adapters::{coinbase::Coinbase, wallex::Wallex};
+use marketlib_core::{BarQuery, Instrument, MarketEnv, Records, Resolution, TimeRange, Timestamp};
+use marketlib_storage::ParquetStore;
+
+#[tokio::main]
+async fn main() -> marketlib_core::Result<()> {
+    let env = MarketEnv::builder(ParquetStore::open("data")?)
+        .adapter(Coinbase::new()?) // registration order is the fallback order
+        .adapter(Wallex::new()?)
+        .build()?;
+
+    let range = TimeRange::new(
+        Timestamp::from_secs(1_760_000_000),
+        Timestamp::from_secs(1_760_086_400),
+    )?;
+    let query = BarQuery::new(Instrument::new("BTC/USD")?, Resolution::HOUR, range);
+
+    let mut chunks = env.bars(query);
+    while let Some(chunk) = chunks.try_next().await? {
+        if let Records::Bars(bars) = chunk.records {
+            for bar in bars {
+                println!("{} {}", bar.time.0, bar.close); // time is in nanoseconds
+            }
+        }
+    }
+    Ok(())
+}
+```
+
+The start of a range is included and the end is not. Only closed bars are returned.
+
+## Choose providers and caching
+```rust
+use marketlib_core::{BarQuery, CachePolicy, ProviderChoice, ProviderId};
+
+fn only_wallex_offline(query: BarQuery) -> BarQuery {
+    query
+        .provider(ProviderChoice::Prefer(vec![ProviderId::new("wallex")]))
+        .cache(CachePolicy::Offline) // or Default, Refresh
+}
+```
+
+No provider takes a token or API key.
 
 ## API
 
@@ -58,9 +115,7 @@ These name one provider, with no fallback.
 | `env.invalidate(query).await` | Drop cached data |
 
 ### Instruments
-`Instrument::new("BTC/USD")` checks the text and returns a market with `base()` and `quote()`. `btc-usd` names the same market. `BTC/USD`, `BTC/USDT` and `BTC/IRT` are different markets and are never substituted for each other.
-
-**Data cached before this type existed:** series stored as `BASE/QUOTE` in capitals are still used. Data under other spellings (such as `BTC-USD`) is no longer read; delete its folder under `data/<provider>/` and let it be fetched again. Events recorded under another spelling stay in `index.sqlite`; rename them in the `events` table's `instrument` column to keep them.
+`Instrument::new("BTC/USD")` checks the text and returns a market with `base()` and `quote()`. `btc-usd` names the same market. Markets with different quote currencies are never substituted for each other.
 
 ### Queries
 | Call | Purpose |
@@ -89,63 +144,6 @@ These name one provider, with no fallback.
 | `Unavailable` | The provider does not offer this data |
 | `NotCached` | Offline query for missing data |
 | `Invalid` | Bad input |
-
-## Add it to a project
-```toml
-[dependencies]
-marketlib-core = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
-marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
-marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.1.0" }
-futures = "0.3"
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-```
-
-## Get bars
-```rust
-use futures::TryStreamExt;
-use marketlib_adapters::{coinbase::Coinbase, wallex::Wallex};
-use marketlib_core::{BarQuery, Instrument, MarketEnv, Records, Resolution, TimeRange, Timestamp};
-use marketlib_storage::ParquetStore;
-
-#[tokio::main]
-async fn main() -> marketlib_core::Result<()> {
-    let env = MarketEnv::builder(ParquetStore::open("data")?)
-        .adapter(Coinbase::new()?) // registration order is the fallback order
-        .adapter(Wallex::new()?)
-        .build()?;
-
-    let range = TimeRange::new(
-        Timestamp::from_secs(1_760_000_000),
-        Timestamp::from_secs(1_760_086_400),
-    )?;
-    let query = BarQuery::new(Instrument::new("BTC/USD")?, Resolution::HOUR, range);
-
-    let mut chunks = env.bars(query);
-    while let Some(chunk) = chunks.try_next().await? {
-        if let Records::Bars(bars) = chunk.records {
-            for bar in bars {
-                println!("{} {}", bar.time.0, bar.close); // time is in nanoseconds
-            }
-        }
-    }
-    Ok(())
-}
-```
-
-The start of a range is included and the end is not. Only closed bars are returned.
-
-## Choose providers and caching
-```rust
-use marketlib_core::{BarQuery, CachePolicy, ProviderChoice, ProviderId};
-
-fn only_wallex_offline(query: BarQuery) -> BarQuery {
-    query
-        .provider(ProviderChoice::Prefer(vec![ProviderId::new("wallex")]))
-        .cache(CachePolicy::Offline) // or Default, Refresh
-}
-```
-
-No provider takes a token or API key; all use public data.
 
 ## Providers
 | Id | Instruments | Native bars | Trade history |

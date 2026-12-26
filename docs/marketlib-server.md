@@ -1,7 +1,5 @@
-# Marketlib-Server 
-Http api server 
-
-# Usage
+# Marketlib-Server
+A read-only HTTP API over MarketLib.
 
 ## Run
 ```sh
