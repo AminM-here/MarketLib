@@ -56,3 +56,23 @@ Each declares native bar lengths, trade support, publish delay and request pacin
 - Public enums and option structs are marked `#[non_exhaustive]`.
 - A new data type (such as quotes) gets its own type and query, reusing the read path.
 - Add a trait only where a second implementation is expected.
+
+## Planned API
+**Not implemented.** These calls are proposals, and names and signatures may change.
+
+| Call | Purpose |
+|---|---|
+| `env.instrument(&provider, instrument)` | Tick size, lot size, minimum order, trading status |
+| `env.subscribe(&provider, instruments, channels)` | Live trades, quotes and book updates |
+| `env.order_book(&provider, instrument, depth)` | Current order book, one request |
+| `env.live_book(&provider, instrument, depth)` | Local order book kept in sync with the stream |
+| `env.health(&provider)` | Connection state, lag, gaps, dropped events |
+| `env.recorded(query)` | Recorded events in their original order |
+
+- These calls name one provider (for `recorded`, inside the query) with no fallback, since books and sequence numbers belong to one exchange.
+- `subscribe` delivers events before they are written to disk. It reports disconnects, missed sequence numbers and dropped events in the stream. Dropping the stream unsubscribes.
+- Recording is an option on `subscribe`, with a retention limit.
+- `env.providers()` will also list each provider's live channels and book depth.
+- `env.coverage(query)` will also show gaps in recordings.
+- `watch` remains the simple way to follow closed bars and stored trades.
+- Replay speed and the virtual clock belong to MarketLab. Order placement, balances and positions are outside `MarketEnv`.

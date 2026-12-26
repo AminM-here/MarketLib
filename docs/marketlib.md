@@ -1,5 +1,65 @@
 # Usage
 
+## API
+
+### Setup
+| Call | Purpose |
+|---|---|
+| `MarketEnv::builder(store)` | Start configuring, with a storage backend |
+| `.adapter(adapter)` | Register a provider; order sets the fallback order |
+| `.retry(attempts, delay)` | Retries for temporary failures |
+| `.trade_poll(interval)` | How often `watch` checks for trades |
+| `.clock(clock)` | Replace the time source |
+| `.build()` | Create the `MarketEnv` |
+
+### Market data
+| Call | Returns |
+|---|---|
+| `env.bars(BarQuery)` | Stream of bar chunks |
+| `env.trades(TradeQuery)` | Stream of trade chunks |
+| `env.watch(query)` | Stream from the range start onwards, following new data |
+
+### Discovery
+| Call | Returns |
+|---|---|
+| `env.providers()` | Providers and their capabilities |
+| `env.instruments(&provider).await` | Symbols of one provider |
+
+### Cache
+| Call | Purpose |
+|---|---|
+| `env.prefetch(query).await` | Download without returning data |
+| `env.coverage(query).await` | Cached and missing ranges |
+| `env.invalidate(query).await` | Drop cached data |
+
+### Queries
+| Call | Purpose |
+|---|---|
+| `BarQuery::new(instrument, resolution, range)` | Ask for bars |
+| `TradeQuery::new(instrument, range)` | Ask for trades |
+| `.provider(ProviderChoice)` | `Any` (default) or `Prefer(list)` |
+| `.cache(CachePolicy)` | `Default`, `Offline` or `Refresh` |
+
+### Results
+| Type | Fields |
+|---|---|
+| `Chunk` | `provider`, `source`, `range`, `records` |
+| `Coverage` | `provider`, `covered`, `missing` |
+| `Bar` | `time`, `open`, `high`, `low`, `close`, `volume` |
+| `Trade` | `time`, `price`, `quantity`, `id` |
+
+### Errors
+| `Error` | Meaning |
+|---|---|
+| `Transient` | Temporary failure, worth retrying |
+| `Provider` | The provider failed |
+| `Storage` | The cache failed |
+| `UnknownInstrument` | No such symbol |
+| `NoProvider` | No provider can serve the request |
+| `Unavailable` | The provider does not offer this data |
+| `NotCached` | Offline query for missing data |
+| `Invalid` | Bad input |
+
 ## Add it to a project
 ```toml
 [dependencies]
@@ -57,17 +117,6 @@ fn only_wallex_offline(query: BarQuery) -> BarQuery {
 
 No provider takes a token or API key; all use public data.
 
-## Other calls
-| Call | Purpose |
-|---|---|
-| `env.trades(TradeQuery::new(instrument, range))` | Stream trades |
-| `env.watch(query)` | Stream from the range start onwards, then keep following |
-| `env.providers()` | Registered providers and their capabilities |
-| `env.instruments(&ProviderId::new("coinbase")).await` | Symbols of one provider |
-| `env.prefetch(query).await` | Download into the cache |
-| `env.coverage(query).await` | What is cached and what is missing |
-| `env.invalidate(query).await` | Drop cached data |
-
 ## Providers
 | Id | Instruments | Native bars | Trade history |
 |---|---|---|---|
@@ -77,29 +126,6 @@ No provider takes a token or API key; all use public data.
 | `bitpin` | `BTC/IRT`, `BTC/USDT` | Built from trades | Latest only |
 | `fake` | `FAKE/USD` | 1m | Synthetic |
 
-## Planned API
-**Not implemented.** These calls for low-latency use are proposals, and names and signatures may change.
-
-| Call | Purpose |
-|---|---|
-| `env.instrument(&provider, instrument)` | Tick size, lot size, minimum order, trading status |
-| `env.subscribe(&provider, instruments, channels)` | Live trades, quotes and book updates |
-| `env.order_book(&provider, instrument, depth)` | Current order book, one request |
-| `env.live_book(&provider, instrument, depth)` | Local order book kept in sync with the stream |
-| `env.health(&provider)` | Connection state, lag, gaps, dropped events |
-| `env.recorded(query)` | Recorded events in their original order |
-
-- These calls name one provider (for `recorded`, inside the query) with no fallback, since books and sequence numbers belong to one exchange.
-- `subscribe` delivers events before they are written to disk. It reports disconnects, missed sequence numbers and dropped events in the stream. Dropping the stream unsubscribes.
-- Recording is an option on `subscribe`, with a retention limit.
-- `env.providers()` will also list each provider's live channels and book depth.
-- `env.coverage(query)` will also show gaps in recordings.
-- `watch` remains the simple way to follow closed bars and stored trades.
-- Replay speed and the virtual clock belong to MarketLab. Order placement, balances and positions are outside `MarketEnv`.
-
-This targets millisecond reaction times, not microsecond high-frequency trading.
-
 ## Limits
 - One process at a time may use a cache folder.
-- `watch` polls; it is not suited to high-frequency trading.
 - A request for trades older than a provider lists fails with `Error::Unavailable`.
