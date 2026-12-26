@@ -39,7 +39,7 @@ These name one provider, with no fallback.
 | `EventData` | `Trade`, `Quote`, `BookSnapshot`, `BookUpdate`, `Gap` |
 | `Gap` | `Disconnected`, `Missed(n)`, `Dropped(n)` |
 
-- Supported by `coinbase` and `fake`.
+- `order_book` works with every provider. The other live calls work with `coinbase` and `fake`.
 - A broken connection is reopened and reported as a `Gap`; lost data is not backfilled.
 - Dropping a subscription or live book closes its connection. Each one opens its own.
 - Recording is off unless `SubscribeOptions::record` gives a retention time.

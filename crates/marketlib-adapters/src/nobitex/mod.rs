@@ -7,13 +7,14 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use marketlib_core::{
-    Adapter, Bar, Capabilities, Error, Instrument, Price, ProviderId, Resolution, Result, TimeRange,
-    Timestamp, Trade,
+    Adapter, Bar, Capabilities, Error, Instrument, OrderBook, Price, ProviderId, Resolution, Result,
+    TimeRange, Timestamp, Trade,
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    book::{level, order_book},
     decimal::{price, quantity},
     http::Http,
     trading_pairs::{pair, recent_trades},
@@ -28,6 +29,7 @@ pub struct Nobitex {
     /// Endpoints have separate rate limits.
     candles: Http,
     other: Http,
+    book: Http,
 }
 
 #[derive(Deserialize)]
@@ -48,6 +50,15 @@ struct Stats {
     stats: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawBook {
+    /// Milliseconds, sent as a number or a string.
+    last_update: Box<RawValue>,
+    bids: Vec<(Box<RawValue>, Box<RawValue>)>,
+    asks: Vec<(Box<RawValue>, Box<RawValue>)>,
+}
+
 fn bad(e: impl std::fmt::Display) -> Error {
     Error::Provider(format!("unexpected Nobitex response: {e}"))
 }
@@ -66,7 +77,9 @@ impl Nobitex {
         let base_url = base_url.into();
         Ok(Self {
             candles: Http::new("Nobitex", base_url.clone(), candle_interval)?,
-            other: Http::new("Nobitex", base_url, interval)?,
+            other: Http::new("Nobitex", base_url.clone(), interval)?,
+            // 300 order book requests a minute.
+            book: Http::new("Nobitex", base_url, interval.min(Duration::from_millis(200)))?,
         })
     }
 }
@@ -105,6 +118,23 @@ impl Adapter for Nobitex {
                 Some(Instrument::new(format!("{}/{quote}", base.to_uppercase())))
             })
             .collect())
+    }
+
+    async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
+        let (base, quote) = pair(instrument)?;
+        let path = format!("/v3/orderbook/{base}{quote}");
+        let body = self.book.get(&path, &[], &instrument.0).await?;
+        let data: RawBook = serde_json::from_str(&body).map_err(bad)?;
+        // Rial to Toman.
+        let divisor = if quote == "IRT" { 10 } else { 1 };
+        let side = |rows: &[(Box<RawValue>, Box<RawValue>)]| {
+            rows.iter()
+                .map(|(p, q)| level(p, q, divisor))
+                .collect::<Result<Vec<_>>>()
+        };
+        let millis: i64 = data.last_update.get().trim_matches('"').parse().map_err(bad)?;
+        let time = Timestamp(millis.saturating_mul(1_000_000));
+        order_book(side(&data.bids)?, side(&data.asks)?, depth, Some(time))
     }
 
     async fn fetch_bars(

@@ -6,13 +6,14 @@ use std::{collections::BTreeMap, time::Duration};
 
 use async_trait::async_trait;
 use marketlib_core::{
-    Adapter, Bar, Capabilities, Error, Instrument, ProviderId, Resolution, Result, TimeRange, Timestamp,
-    Trade,
+    Adapter, Bar, Capabilities, Error, Instrument, OrderBook, ProviderId, Resolution, Result, TimeRange,
+    Timestamp, Trade,
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    book::{level, order_book},
     decimal::{price, quantity},
     http::Http,
     trading_pairs::{pair, recent_trades},
@@ -54,6 +55,18 @@ struct Markets {
 struct Market {
     base_asset: String,
     quote_asset: String,
+}
+
+#[derive(Deserialize)]
+struct Depth {
+    bid: Vec<RawLevel>,
+    ask: Vec<RawLevel>,
+}
+
+#[derive(Deserialize)]
+struct RawLevel {
+    price: Box<RawValue>,
+    quantity: Box<RawValue>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Error {
@@ -112,6 +125,18 @@ impl Adapter for Wallex {
                 Some(Instrument::new(format!("{}/{quote}", m.base_asset)))
             })
             .collect())
+    }
+
+    async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
+        let query = [("symbol", symbol(instrument)?)];
+        let body = self.http.get("/v1/depth", &query, &instrument.0).await?;
+        let data: Response<Depth> = serde_json::from_str(&body).map_err(bad)?;
+        let side = |rows: &[RawLevel]| {
+            rows.iter()
+                .map(|l| level(&l.price, &l.quantity, 1))
+                .collect::<Result<Vec<_>>>()
+        };
+        order_book(side(&data.result.bid)?, side(&data.result.ask)?, depth, None)
     }
 
     async fn fetch_bars(

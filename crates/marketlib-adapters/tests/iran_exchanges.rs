@@ -135,3 +135,53 @@ async fn bitpin_reads_trades_with_fractional_seconds() {
         .await;
     assert!(matches!(other, Err(Error::UnknownInstrument(_))));
 }
+
+#[tokio::test]
+async fn order_books_are_sorted_in_toman_and_cut_to_depth() {
+    let (url, log) = server(&[
+        (
+            "/v3/orderbook/BTCIRT",
+            r#"{"status":"ok","lastUpdate":"5000","bids":[["980","1"],["990","2"]],
+                "asks":[["1010","3"],["1000","4"]]}"#,
+        ),
+        (
+            "/v1/depth",
+            r#"{"success":true,"result":{"bid":[{"price":"98","quantity":1e-06}],
+                "ask":[{"price":"101","quantity":0.5}]}}"#,
+        ),
+        (
+            "/api/v1/mth/orderbook/BTC_IRT/",
+            r#"{"bids":[["98","1"]],"asks":[["101","2"]]}"#,
+        ),
+    ])
+    .await;
+    let nobitex = Nobitex::with_base_url(url.clone(), Duration::ZERO, Duration::ZERO).unwrap();
+    let book = nobitex.order_book(&btc_irt(), 1).await.unwrap();
+    assert_eq!((book.bids.len(), book.asks.len()), (1, 1));
+    assert_eq!(book.bids[0].price.to_string(), "99");
+    assert_eq!(book.asks[0].price.to_string(), "100");
+    assert_eq!(book.time.0, 5_000_000_000);
+
+    let wallex = Wallex::with_base_url(url.clone(), Duration::ZERO).unwrap();
+    let book = wallex.order_book(&btc_irt(), 10).await.unwrap();
+    assert_eq!(book.bids[0].quantity.to_string(), "0.000001");
+
+    let bitpin = Bitpin::with_base_url(url, Duration::ZERO).unwrap();
+    let book = bitpin.order_book(&btc_irt(), 10).await.unwrap();
+    assert_eq!(book.asks[0].price.to_string(), "101");
+    assert!(log.lock().unwrap()[1].contains("symbol=BTCTMN"));
+}
+
+#[tokio::test]
+async fn a_swapped_order_book_is_refused() {
+    let (url, _) = server(&[(
+        "/api/v1/mth/orderbook/BTC_IRT/",
+        r#"{"bids":[["101","1"]],"asks":[["98","2"]]}"#,
+    )])
+    .await;
+    let bitpin = Bitpin::with_base_url(url, Duration::ZERO).unwrap();
+    assert!(matches!(
+        bitpin.order_book(&btc_irt(), 10).await,
+        Err(Error::Provider(_))
+    ));
+}

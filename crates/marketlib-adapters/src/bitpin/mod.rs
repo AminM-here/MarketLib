@@ -7,12 +7,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use marketlib_core::{
-    Adapter, Capabilities, Error, Instrument, ProviderId, Result, TimeRange, Timestamp, Trade,
+    Adapter, Capabilities, Error, Instrument, OrderBook, ProviderId, Result, TimeRange, Timestamp, Trade,
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    book::{level, order_book},
     decimal::{price, quantity},
     http::Http,
     trading_pairs::{pair, recent_trades},
@@ -35,6 +36,12 @@ struct RawTrade {
 #[derive(Deserialize)]
 struct Ticker {
     symbol: String,
+}
+
+#[derive(Deserialize)]
+struct RawBook {
+    bids: Vec<(Box<RawValue>, Box<RawValue>)>,
+    asks: Vec<(Box<RawValue>, Box<RawValue>)>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Error {
@@ -77,6 +84,19 @@ impl Adapter for Bitpin {
             .filter(|(_, quote)| matches!(*quote, "IRT" | "USDT"))
             .map(|(base, quote)| Instrument::new(format!("{base}/{quote}")))
             .collect())
+    }
+
+    async fn order_book(&self, instrument: &Instrument, depth: usize) -> Result<OrderBook> {
+        let (base, quote) = pair(instrument)?;
+        let path = format!("/api/v1/mth/orderbook/{base}_{quote}/");
+        let body = self.http.get(&path, &[], &instrument.0).await?;
+        let data: RawBook = serde_json::from_str(&body).map_err(bad)?;
+        let side = |rows: &[(Box<RawValue>, Box<RawValue>)]| {
+            rows.iter()
+                .map(|(p, q)| level(p, q, 1))
+                .collect::<Result<Vec<_>>>()
+        };
+        order_book(side(&data.bids)?, side(&data.asks)?, depth, None)
     }
 
     async fn fetch_trades(&self, instrument: &Instrument, range: TimeRange) -> Result<Vec<Trade>> {
