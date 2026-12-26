@@ -99,6 +99,4 @@ print(report.metrics())
 The same strategy is meant to run later in paper and live modes.
 
 ## More
-Pending work is listed in [TODO.md](TODO.md).
-
 See [docs](docs/readme.md) for usage and [architecture](architecture/README.md) for design and roadmap.
