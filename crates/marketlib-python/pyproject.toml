@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "marketlib"
+description = "Retrieve, cache and stream market time series"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["pyarrow>=14"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest", "pandas"]
+
+[tool.maturin]
+module-name = "marketlib._marketlib"
+python-source = "python"
+features = ["pyo3/extension-module"]

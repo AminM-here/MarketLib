@@ -6,7 +6,8 @@ MarketLib gives applications one way to get market data, whichever provider it c
 
 ```mermaid
 flowchart LR
-    app["Your code"] --> env
+    app["Your Rust code"] --> env
+    script["Python code"] --> python["Python bindings"] --> env
     client["HTTP client"] --> server["Server"] --> env
 
     env["MarketEnv<br/>(core)"]
@@ -22,6 +23,7 @@ flowchart LR
 | Adapters | Translate each provider into those types |
 | Storage | Keeps fetched and recorded data |
 | Server | Offers read-only access over HTTP |
+| Python bindings | Offer the API to Python |
 
 ## How data flows
 - **History:** `MarketEnv` reads the cache, fetches only what is missing and returns one series in time order.

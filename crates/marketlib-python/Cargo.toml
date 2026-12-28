@@ -1,0 +1,22 @@
+[package]
+name = "marketlib-python"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "_marketlib"
+crate-type = ["cdylib"]
+# Tested from Python with pytest.
+test = false
+doctest = false
+
+[dependencies]
+marketlib-core.workspace = true
+marketlib-adapters = { path = "../marketlib-adapters" }
+marketlib-storage = { path = "../marketlib-storage" }
+arrow-array = "56"
+arrow-pyarrow = "56"
+arrow-schema = "56"
+futures.workspace = true
+pyo3 = { version = "0.25", features = ["abi3-py39"] }
+tokio.workspace = true

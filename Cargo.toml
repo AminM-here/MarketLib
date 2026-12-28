@@ -1,6 +1,13 @@
 [workspace]
 members = ["crates/*", "apps/*"]
 resolver = "2"
+# The Python package needs a Python installation, so plain `cargo` commands skip it.
+default-members = [
+    "crates/marketlib-core",
+    "crates/marketlib-adapters",
+    "crates/marketlib-storage",
+    "apps/marketlib-server",
+]
 
 [workspace.package]
 version = "0.1.0"

@@ -11,6 +11,7 @@ Ask for a time range and MarketLib returns one ordered series: it reads what is 
 - Provider fallback, offline queries and `watch` for new data
 - Order books, live events and recording
 - A read-only HTTP server
+- Python bindings
 
 ## Quick start
 You need a recent Rust toolchain, Git and a C compiler.
@@ -37,6 +38,7 @@ All use public data, so no API key is needed.
 
 ## Documentation
 - [Using the library](docs/marketlib.md)
+- [Python](docs/python.md)
 - [HTTP server](docs/marketlib-server.md)
 - [Architecture](docs/architecture.md)
 - [Benchmarks](BENCHMARKS.md)
