@@ -1,6 +1,12 @@
 # Marketlib-Server
 A read-only HTTP API over MarketLib.
 
+- [Run](#run)
+- [Routes](#routes)
+- [Example](#example)
+- [Errors](#errors)
+- [Security](#security)
+
 ## Run
 ```sh
 cargo run -p marketlib-server

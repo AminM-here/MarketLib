@@ -1,5 +1,13 @@
 # Using MarketLib
 
+Retrieve, cache and stream market data from Rust.
+
+- [Add it to a project](#add-it-to-a-project)
+- [Examples](#examples)
+- [Providers](#providers)
+- [API reference](#api-reference)
+- [Limits](#limits)
+
 ## Add it to a project
 ```toml
 [dependencies]
@@ -10,7 +18,9 @@ futures = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-## Get bars
+## Examples
+
+### Get bars
 ```rust
 use futures::TryStreamExt;
 use marketlib_adapters::{coinbase::Coinbase, wallex::Wallex};
@@ -44,7 +54,7 @@ async fn main() -> marketlib_core::Result<()> {
 
 The start of a range is included and the end is not. Only closed bars are returned.
 
-## Choose providers and caching
+### Choose providers and caching
 ```rust
 use marketlib_core::{BarQuery, CachePolicy, ProviderChoice, ProviderId};
 
@@ -57,7 +67,16 @@ fn only_wallex_offline(query: BarQuery) -> BarQuery {
 
 No provider takes a token or API key.
 
-## API
+## Providers
+| Id | Instruments | Native bars | Trade history |
+|---|---|---|---|
+| `coinbase` | `BTC/USD` | 1m, 5m, 15m, 1h, 6h, 1d | Yes, slow for old data |
+| `nobitex` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
+| `wallex` | `BTC/IRT`, `BTC/USDT` | 1m, 1h | Latest only |
+| `bitpin` | `BTC/IRT`, `BTC/USDT` | Built from trades | Latest only |
+| `fake` | `FAKE/USD` | 1m | Synthetic |
+
+## API reference
 
 ### Setup
 | Call | Purpose |
@@ -69,6 +88,17 @@ No provider takes a token or API key.
 | `.recheck(window)` | How long empty periods are asked for again (default 1 hour) |
 | `.clock(clock)` | Replace the time source |
 | `.build()` | Create the `MarketEnv` |
+
+### Instruments
+`Instrument::new("BTC/USD")` checks the text and returns a market with `base()` and `quote()`. `btc-usd` names the same market. Markets with different quote currencies are never substituted for each other.
+
+### Queries
+| Call | Purpose |
+|---|---|
+| `BarQuery::new(instrument, resolution, range)` | Ask for bars |
+| `TradeQuery::new(instrument, range)` | Ask for trades |
+| `.provider(ProviderChoice)` | `Any` (default) or `Prefer(list)` |
+| `.cache(CachePolicy)` | `Default`, `Offline` or `Refresh` |
 
 ### Market data
 | Call | Returns |
@@ -114,17 +144,6 @@ These name one provider, with no fallback.
 | `env.coverage(query).await` | Cached and missing ranges |
 | `env.invalidate(query).await` | Drop cached data |
 
-### Instruments
-`Instrument::new("BTC/USD")` checks the text and returns a market with `base()` and `quote()`. `btc-usd` names the same market. Markets with different quote currencies are never substituted for each other.
-
-### Queries
-| Call | Purpose |
-|---|---|
-| `BarQuery::new(instrument, resolution, range)` | Ask for bars |
-| `TradeQuery::new(instrument, range)` | Ask for trades |
-| `.provider(ProviderChoice)` | `Any` (default) or `Prefer(list)` |
-| `.cache(CachePolicy)` | `Default`, `Offline` or `Refresh` |
-
 ### Results
 | Type | Fields |
 |---|---|
@@ -144,15 +163,6 @@ These name one provider, with no fallback.
 | `Unavailable` | The provider does not offer this data |
 | `NotCached` | Offline query for missing data |
 | `Invalid` | Bad input |
-
-## Providers
-| Id | Instruments | Native bars | Trade history |
-|---|---|---|---|
-| `coinbase` | `BTC/USD` | 1m, 5m, 15m, 1h, 6h, 1d | Yes, slow for old data |
-| `nobitex` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
-| `wallex` | `BTC/IRT`, `BTC/USDT` | 1m, 1h | Latest only |
-| `bitpin` | `BTC/IRT`, `BTC/USDT` | Built from trades | Latest only |
-| `fake` | `FAKE/USD` | 1m | Synthetic |
 
 ## Limits
 - One process at a time may use a cache folder.

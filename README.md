@@ -38,7 +38,7 @@ All use public data, so no API key is needed.
 ## Documentation
 - [Using the library](docs/marketlib.md)
 - [HTTP server](docs/marketlib-server.md)
-- [Architecture](architecture/README.md)
+- [Architecture](docs/architecture.md)
 - [Benchmarks](BENCHMARKS.md)
 
 ## Contributing
