@@ -44,7 +44,7 @@ All routes are `GET`.
 |---|---|
 | Bars request | 10,000 bars and five years |
 | Trades request | One hour and 100,000 trades |
-| Order book depth | 500 |
+| Order book depth | 500 (Bitpin returns at most 50) |
 | Live clients | 20, each with up to 10 instruments and its own provider connection |
 
 ## Examples

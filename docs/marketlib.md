@@ -73,7 +73,7 @@ No provider takes a token or API key.
 | `coinbase` | `BTC/USD` | 1m, 5m, 15m, 1h, 6h, 1d | Yes, slow for old data |
 | `nobitex` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
 | `wallex` | `BTC/IRT`, `BTC/USDT` | 1m, 1h | Latest only |
-| `bitpin` | `BTC/IRT`, `BTC/USDT` | Built from trades | Latest only |
+| `bitpin` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
 | `fake` | `FAKE/USD` | 1m | Synthetic |
 
 ## API reference

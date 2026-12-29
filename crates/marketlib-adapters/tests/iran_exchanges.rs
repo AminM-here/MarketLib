@@ -185,3 +185,30 @@ async fn a_swapped_order_book_is_refused() {
         Err(Error::Provider(_))
     ));
 }
+
+#[tokio::test]
+async fn bitpin_reads_candles_and_asks_for_book_depth() {
+    let (url, log) = server(&[
+        (
+            "/api/v1/mkt/candles/",
+            r#"[{"open":100,"close":110,"low":"90","high":"120","volume":"1.25","ts":60.0,
+                "resolution":"1m","time":60000}]"#,
+        ),
+        (
+            "/api/v1/mth/orderbook/BTC_IRT/",
+            r#"{"bids":[["98","1"]],"asks":[["101","2"]]}"#,
+        ),
+    ])
+    .await;
+    let bitpin = Bitpin::with_base_url(url, Duration::ZERO).unwrap();
+    let bars = bitpin
+        .fetch_bars(&btc_irt(), Resolution::MINUTE, range(60, 180))
+        .await
+        .unwrap();
+    assert_eq!(bars.len(), 1);
+    assert_eq!(bars[0].high.to_string(), "120");
+    bitpin.order_book(&btc_irt(), 200).await.unwrap();
+    let log = log.lock().unwrap();
+    assert!(log[0].contains("symbol=BTC_IRT&res=1m&from=60&to=180"));
+    assert!(log[1].ends_with("?limit=50"));
+}
