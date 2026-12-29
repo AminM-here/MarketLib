@@ -1,11 +1,16 @@
 //! Read-only HTTP API over [`MarketEnv`].
 
+mod live;
+mod market;
+
+use std::sync::Arc;
+
 use axum::{
     extract::{Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::get,
-    Json, Router,
+    Extension, Json, Router,
 };
 use futures::TryStreamExt;
 use marketlib_core::{
@@ -13,6 +18,10 @@ use marketlib_core::{
     Timestamp,
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::Semaphore;
+
+pub use live::{MAX_CLIENTS, MAX_INSTRUMENTS};
+pub use market::{MAX_DEPTH, MAX_TRADES, MAX_TRADE_SPAN_SECS};
 
 /// Largest number of bar periods one request may cover.
 pub const MAX_BARS: i64 = 10_000;
@@ -28,6 +37,12 @@ pub fn router(env: MarketEnv) -> Router {
         .route("/v1/providers", get(providers))
         .route("/v1/instruments", get(instruments))
         .route("/v1/bars", get(bars))
+        .route("/v1/trades", get(market::trades))
+        .route("/v1/orderbook", get(market::order_book))
+        .route("/v1/instrument", get(market::instrument))
+        .route("/v1/health", get(market::health))
+        .route("/v1/live", get(live::live))
+        .layer(Extension(Arc::new(Semaphore::new(MAX_CLIENTS))))
         .with_state(env)
 }
 
@@ -72,6 +87,8 @@ struct Provider {
     /// Native bar lengths in seconds.
     resolutions: Vec<u32>,
     trades: bool,
+    /// Live channels: `trades`, `quotes`, `book`.
+    channels: Vec<String>,
 }
 
 async fn providers(State(env): State<MarketEnv>) -> Json<Vec<Provider>> {
@@ -81,6 +98,11 @@ async fn providers(State(env): State<MarketEnv>) -> Json<Vec<Provider>> {
             id: id.0,
             resolutions: caps.bars.iter().map(|r| r.secs()).collect(),
             trades: caps.trades,
+            channels: caps
+                .channels
+                .iter()
+                .map(|c| format!("{c:?}").to_lowercase())
+                .collect(),
         })
         .collect(),
     )
