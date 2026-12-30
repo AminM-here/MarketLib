@@ -7,4 +7,6 @@
 | [Python](python-binding.md) | Use the library from Python |
 | [Server](marketlib-server.md) | Run and call the HTTP server |
 
+These pages describe the `development` branch.
+
 **More:** [project README](../README.md) · [benchmarks](../BENCHMARKS.md)
