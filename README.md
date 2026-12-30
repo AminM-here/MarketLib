@@ -43,7 +43,9 @@ All use public data, so no API key is needed. [Tokens](docs/marketlib.md#api-tok
 - [Python](docs/python-binding.md)
 - [HTTP server](docs/marketlib-server.md)
 - [Architecture](docs/architecture.md)
+- [Adding a provider](docs/adding-a-provider.md)
 - [Benchmarks](BENCHMARKS.md)
+- [Changelog](CHANGELOG.md)
 
 ## Contributing
 Releases are on `main`; new work happens on `development`.
