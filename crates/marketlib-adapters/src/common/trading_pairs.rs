@@ -2,7 +2,14 @@
 //!
 //! Instruments are `BASE/IRT` (priced in Toman) or `BASE/USDT` on all of them.
 
-use marketlib_core::{Error, Instrument, Result, TimeRange, Trade};
+use marketlib_core::{Error, Instrument, Result};
+#[cfg(any(
+    feature = "bitpin",
+    feature = "nobitex",
+    feature = "ramzinex",
+    feature = "wallex"
+))]
+use marketlib_core::{TimeRange, Trade};
 
 pub fn pair(instrument: &Instrument) -> Result<(&str, &str)> {
     match instrument.quote() {
@@ -14,7 +21,12 @@ pub fn pair(instrument: &Instrument) -> Result<(&str, &str)> {
 /// Picks `range` out of an endpoint that only lists the latest trades
 /// (`newest_first`). Fails unless the list reaches back past the start, since a
 /// partial answer would be cached as complete.
-#[cfg(any(feature = "bitpin", feature = "nobitex", feature = "wallex"))]
+#[cfg(any(
+    feature = "bitpin",
+    feature = "nobitex",
+    feature = "ramzinex",
+    feature = "wallex"
+))]
 pub fn recent_trades(mut newest_first: Vec<Trade>, range: TimeRange) -> Result<Vec<Trade>> {
     newest_first.reverse();
     newest_first.sort_by_key(|t| t.time);

@@ -1,11 +1,13 @@
 //! Settings come from the environment:
 //! `MARKETLIB_ADDR` (default `127.0.0.1:8080`), `MARKETLIB_DATA` (default `data`),
 //! `MARKETLIB_FAKE=1` to serve synthetic data only.
+//! Provider tokens are optional; see `docs/marketlib.md`.
 
 use std::env::var;
 
 use marketlib_adapters::{
-    bitpin::Bitpin, coinbase::Coinbase, fake::FakeAdapter, nobitex::Nobitex, wallex::Wallex,
+    abantether::AbanTether, bitpin::Bitpin, coinbase::Coinbase, fake::FakeAdapter, nobitex::Nobitex,
+    ramzinex::Ramzinex, wallex::Wallex,
 };
 use marketlib_core::MarketEnv;
 use marketlib_storage::ParquetStore;
@@ -22,9 +24,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Registration order is the fallback order.
         builder
             .adapter(Coinbase::new()?)
-            .adapter(Nobitex::new()?)
-            .adapter(Wallex::new()?)
-            .adapter(Bitpin::new()?)
+            .adapter(Nobitex::from_env()?)
+            .adapter(Wallex::from_env()?)
+            .adapter(Bitpin::from_env()?)
+            .adapter(Ramzinex::from_env()?)
+            .adapter(AbanTether::from_env()?)
     };
 
     let listener = tokio::net::TcpListener::bind(&address).await?;

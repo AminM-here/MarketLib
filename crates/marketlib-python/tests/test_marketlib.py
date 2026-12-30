@@ -131,3 +131,21 @@ def test_close_releases_the_cache(tmp_path):
     with pytest.raises(RuntimeError):
         first.providers()
     marketlib.MarketEnv(str(tmp_path), providers=["fake"]).close()
+
+
+@pytest.mark.parametrize("provider", ["ramzinex", "abantether"])
+def test_new_providers_load(tmp_path, provider):
+    with marketlib.MarketEnv(str(tmp_path), providers=[provider]) as env:
+        assert env.providers()[0]["id"] == provider
+
+
+def test_tokens_are_checked(tmp_path):
+    ok = marketlib.MarketEnv(str(tmp_path), providers=["nobitex"], tokens={"nobitex": "x"})
+    ok.close()
+    for providers, tokens in [
+        (["fake"], {"fake": "x"}),
+        (["fake"], {"nobitex": "x"}),
+        (["bitpin"], {"bitpin": "x"}),
+    ]:
+        with pytest.raises(ValueError):
+            marketlib.MarketEnv(str(tmp_path), providers=providers, tokens=tokens)

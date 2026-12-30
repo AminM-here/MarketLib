@@ -14,8 +14,10 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    auth::Auth,
     book::{level, order_book},
     decimal::{price, quantity},
+    env,
     http::Http,
     trading_pairs::{pair, recent_trades},
     udf,
@@ -64,6 +66,22 @@ fn bad(e: impl std::fmt::Display) -> Error {
 }
 
 impl Nobitex {
+    /// Reads `NOBITEX_TOKEN` if set.
+    pub fn from_env() -> Result<Self> {
+        match env::var("NOBITEX_TOKEN") {
+            Some(token) => Self::new()?.with_token(&token),
+            None => Self::new(),
+        }
+    }
+
+    pub fn with_token(mut self, token: &str) -> Result<Self> {
+        let auth = Auth::header("authorization", &format!("Token {}", token.trim()))?;
+        for http in [&mut self.candles, &mut self.other, &mut self.book] {
+            http.authorize(auth.clone())?;
+        }
+        Ok(self)
+    }
+
     pub fn new() -> Result<Self> {
         // 60 candle and 15 trade requests a minute.
         Self::with_base_url(BASE_URL, Duration::from_secs(1), Duration::from_secs(4))
@@ -158,6 +176,7 @@ impl Adapter for Nobitex {
             instrument,
             resolution,
             range,
+            udf::Quirks::default(),
         )
         .await
     }

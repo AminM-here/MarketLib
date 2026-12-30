@@ -3,7 +3,7 @@
 //! Endpoints and limits follow Bitpin's SDK specification:
 //! <https://github.com/bitpin-dev/bitpin-sdk>. Trades are the latest only.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use marketlib_core::{
@@ -14,8 +14,10 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    auth::{Auth, Login},
     book::{level, order_book},
     decimal::{price, quantity},
+    env,
     http::Http,
     trading_pairs::{pair, recent_trades},
 };
@@ -31,6 +33,7 @@ pub struct Bitpin {
     http: Http,
     /// Trades and order books have a lower rate limit.
     limited: Http,
+    base_url: String,
 }
 
 #[derive(Deserialize)]
@@ -84,6 +87,41 @@ fn bad(e: impl std::fmt::Display) -> Error {
 }
 
 impl Bitpin {
+    /// Reads `BITPIN_API_KEY` and `BITPIN_SECRET_KEY` if both are set.
+    pub fn from_env() -> Result<Self> {
+        match (env::var("BITPIN_API_KEY"), env::var("BITPIN_SECRET_KEY")) {
+            (Some(key), Some(secret)) => Self::new()?.with_credentials(&key, &secret),
+            (None, None) => Self::new(),
+            _ => Err(Error::Invalid(
+                "set both BITPIN_API_KEY and BITPIN_SECRET_KEY".into(),
+            )),
+        }
+    }
+
+    /// Uses an access token you already have. Bitpin's expire quickly.
+    pub fn with_token(self, access_token: &str) -> Result<Self> {
+        let auth = Auth::header("authorization", &format!("Bearer {}", access_token.trim()))?;
+        self.authorize(auth)
+    }
+
+    /// Logs in with an API key, and again when the access token expires.
+    pub fn with_credentials(self, api_key: &str, secret_key: &str) -> Result<Self> {
+        let login = Login {
+            url: format!("{}/api/v1/usr/authenticate/", self.base_url),
+            body: serde_json::json!({ "api_key": api_key, "secret_key": secret_key }),
+            token_at: "/access",
+            header: "authorization",
+        };
+        let auth = Auth::login(login, &[])?;
+        self.authorize(auth)
+    }
+
+    fn authorize(mut self, auth: Arc<Auth>) -> Result<Self> {
+        self.http.authorize(auth.clone())?;
+        self.limited.authorize(auth)?;
+        Ok(self)
+    }
+
     pub fn new() -> Result<Self> {
         // 300 candle and 60 trade or order book requests a minute.
         Self::with_base_url(BASE_URL, Duration::from_millis(350))
@@ -94,7 +132,8 @@ impl Bitpin {
         let base_url = base_url.into();
         Ok(Self {
             http: Http::new("Bitpin", base_url.clone(), interval)?,
-            limited: Http::new("Bitpin", base_url, interval * 3)?,
+            limited: Http::new("Bitpin", base_url.clone(), interval * 3)?,
+            base_url,
         })
     }
 }

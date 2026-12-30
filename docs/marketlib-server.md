@@ -11,13 +11,15 @@ A read-only HTTP API over MarketLib.
 ```sh
 cargo run -p marketlib-server
 ```
-It loads Coinbase, Nobitex, Wallex and Bitpin, in that fallback order.
+It loads Coinbase, Nobitex, Wallex, Bitpin, Ramzinex and Aban Tether, in that fallback order.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MARKETLIB_ADDR` | `127.0.0.1:8080` | Listen address |
 | `MARKETLIB_DATA` | `data` | Cache folder |
 | `MARKETLIB_FAKE` | unset | `1` serves only synthetic data, offline |
+
+Provider tokens are read from the [environment variables](marketlib.md#api-tokens). Anyone who can reach the server then uses your rate limit.
 
 ## Routes
 All routes are `GET`.
@@ -37,7 +39,7 @@ All routes are `GET`.
 - `resolution`: `1m`, `5m`, `15m`, `30m`, `1h`, `4h`, `6h` or `1d` (or the same in seconds).
 - `instruments` and `channels` are comma-separated; channels are `trades`, `quotes` and `book`.
 - Prices and quantities are strings, so precision is kept.
-- Order books work with every provider. Instrument rules and live events work with `coinbase` and `fake`.
+- Order books work with every provider except `abantether`. Instrument rules and live events work with `coinbase` and `fake`.
 
 ### Limits
 | What | Limit |

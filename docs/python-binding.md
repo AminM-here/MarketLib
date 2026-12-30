@@ -36,7 +36,7 @@ with marketlib.MarketEnv("./data", providers=["fake"]) as env:
     print(table.to_pandas())
 ```
 
-For real data, choose from `coinbase`, `nobitex`, `wallex` and `bitpin`. Without `providers`, all four load in that fallback order.
+For real data, choose from `coinbase`, `nobitex`, `wallex`, `bitpin`, `ramzinex` and `abantether`. Without `providers`, all six load in that fallback order.
 
 ```python
 env = marketlib.MarketEnv("./data", providers=["coinbase"])
@@ -47,6 +47,8 @@ table = env.bars("BTC/USD", "2026-01-01", "2026-01-02", "1h")
 - The start is included and the end is not.
 - Prices and quantities are exact decimals. `time` is UTC with nanoseconds.
 - One `MarketEnv` at a time may use a cache folder; `close()` releases it.
+
+Tokens are optional; see [API tokens](marketlib.md#api-tokens).
 
 ## History
 | Call | Returns |
@@ -90,7 +92,7 @@ with marketlib.MarketEnv("./data", providers=["coinbase"]) as env:
 - Channels are `trades`, `quotes` and `book`. `record` is how many seconds to keep events.
 - Every event has `type`, `provider`, `instrument`, `exchange_time`, `received` and `sequence`.
 - A `gap` event has `reason` (`disconnected`, `missed`, `dropped`) and `count`.
-- Live events work with `coinbase` and `fake`; order books work with all providers.
+- Live events work with `coinbase` and `fake`; order books work with all providers except `abantether`.
 - Close a subscription from the thread that reads it.
 
 ## Errors

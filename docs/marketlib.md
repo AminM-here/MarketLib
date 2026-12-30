@@ -5,6 +5,7 @@ Retrieve, cache and stream market data from Rust.
 - [Add it to a project](#add-it-to-a-project)
 - [Examples](#examples)
 - [Providers](#providers)
+- [API tokens](#api-tokens)
 - [API reference](#api-reference)
 - [Limits](#limits)
 
@@ -65,7 +66,7 @@ fn only_wallex_offline(query: BarQuery) -> BarQuery {
 }
 ```
 
-No provider takes a token or API key.
+Tokens are optional; see [API tokens](#api-tokens).
 
 ## Providers
 | Id | Instruments | Native bars | Trade history |
@@ -74,6 +75,8 @@ No provider takes a token or API key.
 | `nobitex` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
 | `wallex` | `BTC/IRT`, `BTC/USDT` | 1m, 1h | Latest only |
 | `bitpin` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m, 1h | Latest only |
+| `ramzinex` | `BTC/IRT`, `BTC/USDT` | 1m, 5m, 15m, 30m | Latest only |
+| `abantether` | `USDT/IRT` only | 1h | None |
 | `fake` | `FAKE/USD` | 1m | Synthetic |
 
 ## API reference
@@ -163,6 +166,29 @@ These name one provider, with no fallback.
 | `Unavailable` | The provider does not offer this data |
 | `NotCached` | Offline query for missing data |
 | `Invalid` | Bad input |
+
+## API tokens
+All market data used here is public, so **tokens are optional**. A token may give you higher rate limits; it does not add data. Use a read-only key without trading or withdrawal rights.
+
+| Provider | In Rust | Environment variables (server, Python, `from_env`) |
+|---|---|---|
+| Nobitex | `with_token(token)` | `NOBITEX_TOKEN` |
+| Wallex | `with_token(api_key)` | `WALLEX_API_KEY` |
+| Bitpin | `with_credentials(key, secret)` or `with_token(access_token)` | `BITPIN_API_KEY`, `BITPIN_SECRET_KEY` |
+| Ramzinex | `with_credentials(key, secret)` | `RAMZINEX_API_KEY`, `RAMZINEX_SECRET` |
+| Aban Tether | `with_token(api_key)` | `ABANTETHER_API_KEY` |
+| Coinbase | Not supported (needs request signing) | none |
+
+```rust
+use marketlib_adapters::nobitex::Nobitex;
+
+fn with_token(token: &str) -> marketlib_core::Result<Nobitex> {
+    Nobitex::new()?.with_token(token)
+}
+```
+In Python, `MarketEnv(..., tokens={"nobitex": "..."})` also works for Nobitex, Wallex and Aban Tether.
+
+Tokens are sent only over HTTPS to that provider, redirects are not followed, and they are never written to the cache or to error messages.
 
 ## Limits
 - One process at a time may use a cache folder.

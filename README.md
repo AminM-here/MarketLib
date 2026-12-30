@@ -24,7 +24,7 @@ cargo run -p marketlib-storage --example quickstart   # synthetic data
 ```
 
 ## Providers
-All use public data, so no API key is needed.
+All use public data, so no API key is needed. [Tokens](docs/marketlib.md#api-tokens) are optional.
 
 | Provider | Instruments | Trade history | Order book | Live events |
 |---|---|---|---|---|
@@ -32,13 +32,15 @@ All use public data, so no API key is needed.
 | Nobitex | `BTC/IRT`, `BTC/USDT` | Latest only | Yes | No |
 | Wallex | `BTC/IRT`, `BTC/USDT` | Latest only | Yes | No |
 | Bitpin | `BTC/IRT`, `BTC/USDT` | Latest only | Yes | No |
+| Ramzinex | `BTC/IRT`, `BTC/USDT` | Latest only | Yes | No |
+| Aban Tether | `USDT/IRT` | No (hourly bars only) | No | No |
 | Fake (synthetic) | `FAKE/USD` | Yes | Yes | Yes |
 
 `IRT` prices are in Toman.
 
 ## Documentation
 - [Using the library](docs/marketlib.md)
-- [Python](docs/python.md)
+- [Python](docs/python-binding.md)
 - [HTTP server](docs/marketlib-server.md)
 - [Architecture](docs/architecture.md)
 - [Benchmarks](BENCHMARKS.md)

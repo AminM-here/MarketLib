@@ -13,8 +13,10 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use crate::common::{
+    auth::Auth,
     book::{level, order_book},
     decimal::{price, quantity},
+    env,
     http::Http,
     trading_pairs::{pair, recent_trades},
     udf,
@@ -80,6 +82,19 @@ fn symbol(instrument: &Instrument) -> Result<String> {
 }
 
 impl Wallex {
+    /// Reads `WALLEX_API_KEY` if set.
+    pub fn from_env() -> Result<Self> {
+        match env::var("WALLEX_API_KEY") {
+            Some(key) => Self::new()?.with_token(&key),
+            None => Self::new(),
+        }
+    }
+
+    pub fn with_token(mut self, api_key: &str) -> Result<Self> {
+        self.http.authorize(Auth::header("x-api-key", api_key.trim())?)?;
+        Ok(self)
+    }
+
     pub fn new() -> Result<Self> {
         Self::with_base_url(BASE_URL, Duration::from_millis(200))
     }
@@ -159,6 +174,7 @@ impl Adapter for Wallex {
             instrument,
             resolution,
             range,
+            udf::Quirks::default(),
         )
         .await
     }

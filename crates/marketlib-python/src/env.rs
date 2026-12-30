@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use futures::{StreamExt, TryStreamExt};
 use marketlib_adapters::{
-    bitpin::Bitpin, coinbase::Coinbase, fake::FakeAdapter, nobitex::Nobitex, wallex::Wallex,
+    abantether::AbanTether, bitpin::Bitpin, coinbase::Coinbase, fake::FakeAdapter, nobitex::Nobitex,
+    ramzinex::Ramzinex, wallex::Wallex,
 };
 use marketlib_core as core;
 use marketlib_core::{BarQuery, Channel, DataKind, ProviderId, Query, Request, TradeQuery};
@@ -140,26 +141,73 @@ fn channel(name: &str) -> PyResult<Channel> {
 
 #[pymethods]
 impl MarketEnv {
-    /// `providers` sets which load, in fallback order.
+    /// `providers` sets which load, in fallback order. `tokens` maps a
+    /// provider to its API token, for `nobitex`, `wallex` and `abantether`.
     #[new]
-    #[pyo3(signature = (cache_dir = "data", providers = None))]
-    fn new(cache_dir: &str, providers: Option<Vec<String>>) -> PyResult<Self> {
+    #[pyo3(signature = (cache_dir = "data", providers = None, *, tokens = None))]
+    fn new(
+        cache_dir: &str,
+        providers: Option<Vec<String>>,
+        tokens: Option<std::collections::HashMap<String, String>>,
+    ) -> PyResult<Self> {
         let store = ParquetStore::open(cache_dir).map_err(error::convert)?;
         let names = providers.unwrap_or_else(|| {
-            ["coinbase", "nobitex", "wallex", "bitpin"]
-                .map(String::from)
-                .to_vec()
+            [
+                "coinbase",
+                "nobitex",
+                "wallex",
+                "bitpin",
+                "ramzinex",
+                "abantether",
+            ]
+            .map(String::from)
+            .to_vec()
         });
         let mut builder = core::MarketEnv::builder(store);
+        let mut tokens = tokens.unwrap_or_default();
         for name in names {
+            let token = tokens.remove(&name);
+            // A token passed in wins over the environment.
+            macro_rules! adapter {
+                ($kind:ident) => {
+                    match &token {
+                        Some(t) => $kind::new().and_then(|a| a.with_token(t)),
+                        None => $kind::from_env(),
+                    }
+                    .map_err(error::convert)?
+                };
+            }
+            // These log in with a key and a secret, read from the environment.
+            macro_rules! login {
+                ($kind:ident) => {
+                    match &token {
+                        Some(_) => {
+                            return Err(PyValueError::new_err(format!(
+                                "{name} uses a key and secret from environment variables"
+                            )))
+                        }
+                        None => $kind::from_env().map_err(error::convert)?,
+                    }
+                };
+            }
             builder = match name.as_str() {
+                "coinbase" | "fake" if token.is_some() => {
+                    return Err(PyValueError::new_err(format!("{name} takes no token")));
+                }
                 "coinbase" => builder.adapter(Coinbase::new().map_err(error::convert)?),
-                "nobitex" => builder.adapter(Nobitex::new().map_err(error::convert)?),
-                "wallex" => builder.adapter(Wallex::new().map_err(error::convert)?),
-                "bitpin" => builder.adapter(Bitpin::new().map_err(error::convert)?),
+                "nobitex" => builder.adapter(adapter!(Nobitex)),
+                "wallex" => builder.adapter(adapter!(Wallex)),
+                "bitpin" => builder.adapter(login!(Bitpin)),
+                "ramzinex" => builder.adapter(login!(Ramzinex)),
+                "abantether" => builder.adapter(adapter!(AbanTether)),
                 "fake" => builder.adapter(FakeAdapter::default()),
                 other => return Err(PyValueError::new_err(format!("unknown provider {other:?}"))),
             };
+        }
+        if let Some(name) = tokens.keys().next() {
+            return Err(PyValueError::new_err(format!(
+                "token for a provider that is not loaded: {name}"
+            )));
         }
         let env = builder.build().map_err(error::convert)?;
         Ok(Self {
