@@ -2,8 +2,7 @@
 
 Notable changes to MarketLib. Versions before 1.0 may break APIs.
 
-## Unreleased
-On `development`, not yet released.
+## 0.2.0 - 2026-12-30
 
 ### Added
 - Python bindings.
@@ -20,6 +19,8 @@ On `development`, not yet released.
 ### Fixed
 - Bitpin: bars come from its candle endpoint instead of only the latest trades.
 - Bitpin: the requested order book depth is passed on, and requests are paced within its limits.
+
+No provider has been verified against its live API.
 
 ## 0.1.0 - 2026-12-26
 First release.

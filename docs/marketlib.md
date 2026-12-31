@@ -10,13 +10,11 @@ Retrieve, cache and stream market data from Rust.
 - [Limits](#limits)
 
 ## Add it to a project
-These pages describe the `development` branch. The `v0.1.0` release is older and lacks some of what is shown here.
-
 ```toml
 [dependencies]
-marketlib-core = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
-marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
-marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", branch = "development" }
+marketlib-core = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.2.0" }
+marketlib-adapters = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.2.0" }
+marketlib-storage = { git = "https://github.com/AminM-here/MarketLib", tag = "v0.2.0" }
 futures = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```

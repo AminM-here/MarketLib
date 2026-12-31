@@ -4,7 +4,7 @@ A Rust library to retrieve, cache and stream market time series.
 
 Ask for a time range and MarketLib returns one ordered series: it reads what is cached and fetches only what is missing.
 
-> This is the `development` branch, ahead of the `v0.1.0` release. No provider has been verified against its live API, and APIs may change.
+> **v0.2.0**, an early release. No provider has been verified against its live API, and APIs may change.
 
 ## Features
 - Bars and trades, with coarser bars built from finer data
@@ -17,7 +17,7 @@ Ask for a time range and MarketLib returns one ordered series: it reads what is 
 You need a recent Rust toolchain, Git and a C compiler.
 
 ```sh
-git clone -b development https://github.com/AminM-here/MarketLib
+git clone https://github.com/AminM-here/MarketLib
 cd MarketLib
 cargo test
 cargo run -p marketlib-storage --example quickstart   # synthetic data

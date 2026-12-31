@@ -12,7 +12,7 @@ Use MarketLib from Python. History comes back as `pyarrow.Table`, live data as d
 You need Python 3.9 or newer, a Rust toolchain and a C compiler. In a virtual environment:
 
 ```sh
-git clone -b development https://github.com/AminM-here/MarketLib
+git clone https://github.com/AminM-here/MarketLib
 pip install ./MarketLib/crates/marketlib-python
 ```
 

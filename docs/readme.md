@@ -8,6 +8,4 @@
 | [Server](marketlib-server.md) | Run and call the HTTP server |
 | [Adding a provider](adding-a-provider.md) | Write an adapter for a new data source |
 
-These pages describe the `development` branch.
-
 **More:** [project README](../README.md) · [benchmarks](../BENCHMARKS.md) · [changelog](../CHANGELOG.md)
