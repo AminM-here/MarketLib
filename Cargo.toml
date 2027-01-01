@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/*", "apps/*"]
+exclude = ["apps/mardomak"]
 resolver = "2"
 # The Python package needs a Python installation, so plain `cargo` commands skip it.
 default-members = [
