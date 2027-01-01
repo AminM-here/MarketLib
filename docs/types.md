@@ -28,6 +28,12 @@ Not implemented. Fields are a starting point for discussion.
 | Document | `source`, `id`, `published`, `received`, `edited`, `title`, `text`, `url` | News, social media |
 | Listing | `source`, `id`, `received`, `title`, `price`, `currency`, `location`, `status` | Classified ads |
 | Metric | `source`, `subject`, `name`, `time`, `value` | Bittensor subnets and others |
+| WorldEvent | `id`, `title`, `occurred`, `first_seen`, `tags` | Derived by grouping documents |
+
+A **WorldEvent** is something that happened in the world, reported by any number of documents. It is not the live event above.
+- It is derived: a separate library decides the grouping, and MarketLib stores it.
+- A link table joins documents to events, with `method`, `version`, `confidence` and `linked_at`. Documents stay unchanged, and groups can be merged or split.
+- Keep `linked_at`, so backtests do not use groupings made later.
 
 Prediction markets such as Polymarket should reuse bars, trades and order books, once markets and outcomes can be named.
 
